@@ -8,7 +8,12 @@ import pytest
 
 from change_blindspot.errors import RepositoryPathError, ScanLimitError
 from change_blindspot.models import ScanConfig, SkipReason
-from change_blindspot.scanner import Discovery, discover, resolve_repository
+from change_blindspot.scanner import Discovery, WorkingTree, resolve_repository
+from change_blindspot.scanner import discover as discover_tree
+
+
+def discover(root: Path, config: ScanConfig) -> Discovery:
+    return discover_tree(WorkingTree(root), config)
 
 
 def paths(found: Discovery) -> list[str]:

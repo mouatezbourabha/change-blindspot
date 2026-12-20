@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +17,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..errors import ExtractorError
+from ..executables import find_executable
 from ..models import (
     Dependency,
     Export,
@@ -36,9 +36,19 @@ NODE_VARIABLE = "BLINDSPOT_NODE"
 PASSED_VARIABLES = frozenset({"PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR"})
 
 
+@dataclass(frozen=True)
+class Overlay:
+    """Files to analyse instead of those on disk. ``node_modules`` still comes from the disk."""
+
+    texts: dict[str, str]
+    others: list[str]
+    """Files that exist and must not be read."""
+
+
 class ExtractedFile(Model):
     path: str
     tsconfig: str | None
+    code_hash: str
     parse_errors: tuple[ParseError, ...]
     symbols: tuple[Symbol, ...]
     exports: tuple[Export, ...]
@@ -61,16 +71,15 @@ class ExtractorInfo:
 
 
 def _find_node(repository: Path | None) -> str:
-    found = os.environ.get(NODE_VARIABLE) or shutil.which("node")
-    if not found:
+    try:
+        node = find_executable("node", NODE_VARIABLE, repository)
+    except PermissionError as error:
+        raise ExtractorError(str(error)) from error
+    if not node:
         raise ExtractorError(
             f"Node.js was not found. Install version 22.13 or later, or set {NODE_VARIABLE}."
         )
-    node = Path(found).resolve()
-    # On Windows, the current directory may be searched first: never run a planted binary.
-    if repository and node.is_relative_to(repository):
-        raise ExtractorError(f"Refusing to run a Node.js binary from the repository: {node}")
-    return str(node)
+    return node
 
 
 def _environment() -> dict[str, str]:
@@ -103,8 +112,13 @@ def check_extractor(repository: Path | None = None) -> ExtractorInfo:
     return ExtractorInfo(node, version, json.loads(manifest.read_text("utf-8"))["version"])
 
 
-def extract(root: Path, files: list[str], timeout: float) -> Extraction:
+def extract(
+    root: Path, files: list[str], timeout: float, overlay: Overlay | None = None
+) -> Extraction:
     """Extract symbols from ``files``, given as paths relative to ``root``."""
+    request: dict[str, Any] = {"root": str(root), "files": files}
+    if overlay:
+        request["overlay"] = {"texts": overlay.texts, "others": overlay.others}
     info = check_extractor(root)
     command = [
         info.node,
@@ -116,7 +130,7 @@ def extract(root: Path, files: list[str], timeout: float) -> Extraction:
     try:
         process = subprocess.run(  # noqa: S603
             command,
-            input=json.dumps({"root": str(root), "files": files}).encode(),
+            input=json.dumps(request).encode(),
             capture_output=True,
             timeout=timeout,
             env=_environment(),

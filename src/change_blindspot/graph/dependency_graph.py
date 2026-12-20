@@ -47,6 +47,7 @@ class DependencyGraph:
         self._graph: Any = nx.MultiDiGraph()
         self._children: dict[str, list[str]] = defaultdict(list)
         self._unresolved: dict[str, list[UnresolvedCall]] = defaultdict(list)
+        self._sorted: dict[tuple[str, bool], list[Dependency]] = {}
 
         self._graph.add_nodes_from(self.files)
         self._graph.add_nodes_from(self.symbols)
@@ -144,6 +145,21 @@ class DependencyGraph:
             found.extend(self._children.get(current, ()))
         return found
 
+    def file_of(self, node: str) -> str:
+        return self.symbols[node].file if node in self.symbols else node
+
+    def uses_of(self, node: str) -> list[Dependency]:
+        """Direct uses, strongest first."""
+        edges = [d for d in self._edges_into(node) if d.relation is not Relation.CONTAINS]
+        return sorted(edges, key=_edge_order)
+
+    def uses_by(self, node: str) -> list[Dependency]:
+        return [d for d in self._edges_from(node) if d.relation is not Relation.CONTAINS]
+
+    def overrides(self, node: str) -> bool:
+        """Whether it redefines a member of a base type."""
+        return any(d.relation is Relation.OVERRIDES for d in self._edges_from(node))
+
     def possible_callers(self, node: str) -> list[UnresolvedCall]:
         """Unresolved calls to the same name. They may, or may not, concern this symbol."""
         symbol = self.symbols.get(node)
@@ -156,14 +172,19 @@ class DependencyGraph:
         target: str,
         direction: Direction = Direction.INCOMING,
         limits: TraversalLimits | None = None,
+        *,
+        with_members: bool = True,
     ) -> Traversal:
         """Everything that depends on ``target``, or that it depends on, nearest first.
 
-        Uses of a class include uses of its members. Confirmed chains are explored first, so
-        a component is ``potential`` only when no confirmed chain reaches it.
+        Uses of a class include uses of its members, unless ``with_members`` is false.
+        Confirmed chains are explored first, so a component is ``potential`` only when no
+        confirmed chain reaches it.
         """
         limits = limits or TraversalLimits()
-        start = self.members(self.resolve(target))
+        start = [self.resolve(target)]
+        if with_members:
+            start = self.members(start[0])
         paths: dict[str, tuple[Dependency, ...]] = {node: () for node in start}
         truncated = self._spread(paths, direction, limits, confirmed_only=True)
         truncated |= self._spread(paths, direction, limits, confirmed_only=False)
@@ -219,9 +240,12 @@ class DependencyGraph:
         self, node: str, direction: Direction, *, is_start: bool
     ) -> Iterator[tuple[Dependency, str]]:
         incoming = direction is Direction.INCOMING
-        edges = self._edges_into(node) if incoming else self._edges_from(node)
-        for d in sorted(edges, key=_edge_order):
-            if d.relation is Relation.CONTAINS:
+        key = (node, incoming)
+        if key not in self._sorted:
+            edges = self._edges_into(node) if incoming else self._edges_from(node)
+            self._sorted[key] = sorted(edges, key=_edge_order)
+        for d in self._sorted[key]:
+            if not _is_use(d):
                 continue
             if d.relation in FILE_RELATIONS and not is_start:
                 continue
@@ -233,7 +257,7 @@ class DependencyGraph:
         simple: Any = nx.DiGraph()
         simple.add_nodes_from((start, end))
         for d in sorted(self.dependencies(), key=_edge_order, reverse=True):
-            if d.relation is not Relation.CONTAINS:
+            if _is_use(d):
                 simple.add_edge(d.source, d.target, data=d)  # The strongest edge is added last.
         if start == end or not nx.has_path(simple, start, end):
             return []
@@ -284,6 +308,11 @@ def _file_imports(scan: ScanResult) -> Iterator[Dependency]:
             detection=Detection.MODULE_RESOLUTION,
             type_only=all(erased for _, erased in uses),
         )
+
+
+def _is_use(d: Dependency) -> bool:
+    """Containing a symbol is not using it, except for what a function declares inside itself."""
+    return d.relation is not Relation.CONTAINS or d.target.startswith(d.source + ">")
 
 
 def _status(path: tuple[Dependency, ...]) -> Status:

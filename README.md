@@ -13,18 +13,18 @@ cannot resolve instead of guessing.
 |---|---|
 | 1. Scanner and symbols | **Done** |
 | 2. Dependencies and graph | **Done** |
-| 3. Git changes and impact analysis | Not started |
+| 3. Git changes and impact analysis | **Done** |
 | 4. Counterfactual simulation and risk | Not started |
 | 5. AI explanations and test recommendations | Not started |
 | 6. MCP server for Claude Code | Not started |
 | 7. Dashboard and demonstration | Not started |
 
-Today the tool lists the symbols of a repository, finds who uses what, and answers questions about
-the resulting graph. It does not yet read Git changes or score risks.
+Today the tool compares two versions symbol by symbol and explains what the change may affect, tests
+included. It does not yet simulate hypothetical changes or score risks.
 
 ## Install
 
-You need [uv](https://docs.astral.sh/uv/), Node.js 22.13 or later, and a copy of this repository.
+You need [uv](https://docs.astral.sh/uv/), Git, Node.js 22.13 or later, and a copy of this repository.
 
 ```
 uv sync
@@ -35,10 +35,25 @@ uv run python -m change_blindspot doctor
 ## Use
 
 ```
+uv run python -m change_blindspot impact PATH
+uv run python -m change_blindspot diff PATH
 uv run python -m change_blindspot scan PATH
 uv run python -m change_blindspot deps PATH SYMBOL
 uv run python -m change_blindspot cycles PATH
 ```
+
+`impact` starts from your uncommitted changes. It lists the symbols that changed, what depends on them,
+the tests to run, and unchanged code that still uses something you removed. `diff` stops at the symbols
+that changed.
+
+| Option of `impact` and `diff` | Effect |
+|---|---|
+| `--base REF` | Old version, `HEAD` by default |
+| `--head REF` | New version, the working tree by default |
+| `--merge-base` | Start where the two versions diverged, as a pull request does |
+| `--json FILE` | Write the full result (`-` for stdout) |
+
+`impact PATH SYMBOL` answers the same question before you change anything.
 
 `SYMBOL` is an identifier, a file, or the end of a name: `Order.markPaid` or just `markPaid`. `deps`
 shows what uses it, with the file and line that prove it. Add `--direction outgoing` for what it uses,
@@ -70,10 +85,11 @@ uv run ruff check .
 npx pyright@1
 uv run python scripts/crosscheck.py PATH
 node scripts/crosscheck-references.cjs scan.json
+uv run python scripts/crosscheck_changes.py PATH
 ```
 
-The two last commands check the engine on any repository: declarations against Tree-sitter, and
-references against the "find all references" feature of TypeScript.
+The last three commands check the engine on any repository: declarations against Tree-sitter,
+references against the "find all references" feature of TypeScript, and changes against `git diff`.
 
 ## Read more
 

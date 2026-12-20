@@ -9,11 +9,22 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from . import __version__, log
-from .engine import scan_repository
+from .engine import analyze_changes, analyze_symbols, compare_versions, scan_repository
 from .errors import BlindspotError
 from .graph import DependencyGraph
-from .models import Dependency, Direction, ScanConfig, ScanResult, TraversalLimits
+from .models import (
+    ChangeSet,
+    Dependency,
+    Direction,
+    ImpactReport,
+    ScanConfig,
+    ScanResult,
+    SymbolChange,
+    TraversalLimits,
+)
 from .parser import check_extractor
 
 MAX_LISTED = 10
@@ -36,6 +47,18 @@ def _parser() -> argparse.ArgumentParser:
     deps.add_argument("--direction", choices=["incoming", "outgoing", "both"], default="incoming")
     deps.add_argument("--depth", type=_positive, default=TraversalLimits().max_depth)
 
+    diff = commands.add_parser("diff", help="list the symbols that changed")
+    _add_scan_options(diff)
+    _add_version_options(diff)
+
+    impact = commands.add_parser("impact", help="find what a change may affect")
+    _add_scan_options(impact)
+    impact.add_argument(
+        "symbols", nargs="*", metavar="SYMBOL", help="analyse these instead of Git changes"
+    )
+    _add_version_options(impact)
+    impact.add_argument("--depth", type=_positive, default=TraversalLimits().max_depth)
+
     cycles = commands.add_parser("cycles", help="list files that import each other")
     _add_scan_options(cycles)
     cycles.add_argument("--types", action="store_true", help="count type-only imports")
@@ -48,6 +71,15 @@ def _add_scan_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("path")
     parser.add_argument("--exclude", action="append", default=[], metavar="PATTERN")
     parser.add_argument("--no-gitignore", action="store_true", help="also scan ignored files")
+
+
+def _add_version_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--base", metavar="REF", help="old version (default: HEAD)")
+    parser.add_argument("--head", metavar="REF", help="new version (default: the working tree)")
+    parser.add_argument(
+        "--merge-base", action="store_true", help="start where the two versions diverged"
+    )
+    parser.add_argument("--json", metavar="FILE", help="write the full result ('-' for stdout)")
 
 
 def _positive(text: str) -> int:
@@ -101,19 +133,18 @@ def _summary(result: ScanResult, with_symbols: bool) -> str:
     return "\n".join(out)
 
 
+def _config(args: argparse.Namespace) -> ScanConfig:
+    return ScanConfig(exclude=tuple(args.exclude), respect_gitignore=not args.no_gitignore)
+
+
 def _run_scan(args: argparse.Namespace) -> ScanResult:
-    config = ScanConfig(exclude=tuple(args.exclude), respect_gitignore=not args.no_gitignore)
-    return scan_repository(args.path, config)
+    return scan_repository(args.path, _config(args))
 
 
 def _scan(args: argparse.Namespace) -> None:
     result = _run_scan(args)
-    if args.json == "-":
-        print(result.model_dump_json(indent=2))
-        return
-    if args.json:
-        Path(args.json).write_text(result.model_dump_json(indent=2), "utf-8")
-    print(_summary(result, args.symbols))
+    if not _write_json(result, args.json):
+        print(_summary(result, args.symbols))
 
 
 def _evidence(d: Dependency) -> str:
@@ -141,6 +172,109 @@ def _deps(args: argparse.Namespace) -> None:
         print(f"Unresolved calls to the same name ({len(possible)})")
         for call in possible[:MAX_LISTED]:
             print(f"  {call.file}:{call.line}  {call.reason}")
+
+
+def _write_json(result: BaseModel, target: str | None) -> bool:
+    """Write a result if asked to. Returns whether it went to stdout."""
+    if target == "-":
+        print(result.model_dump_json(indent=2))
+    elif target:
+        Path(target).write_text(result.model_dump_json(indent=2), "utf-8")
+    return target == "-"
+
+
+def _describe(c: SymbolChange) -> list[str]:
+    lines = [f"  {c.kind:<9} {c.id}"]
+    if c.previous_id:
+        lines.append(f"            was {c.previous_id}")
+    if c.before != c.after:
+        lines += [f"            - {c.before}", f"            + {c.after}"]
+    lines += [f"            {detail}" for detail in c.details]
+    return lines
+
+
+def _change_lines(changes: ChangeSet) -> list[str]:
+    out = [f"Changes      {changes.base.label} -> {changes.head.label}"]
+    cosmetic = sum(f.cosmetic for f in changes.files)
+    out.append(f"Files        {len(changes.files)} ({cosmetic} without any effect on the code)")
+    out.append(f"Symbols      {len(changes.symbols)}")
+    for c in changes.symbols:
+        out += _describe(c)
+    out += [f"  top-level {f.path}" for f in changes.files if f.top_level_code]
+    out += [f"  config    {path}" for path in changes.configuration]
+    return out
+
+
+def _diff(args: argparse.Namespace) -> None:
+    changes = compare_versions(
+        args.path,
+        args.base or "HEAD",
+        args.head,
+        from_merge_base=args.merge_base,
+        config=_config(args),
+    ).changes
+    if not _write_json(changes, args.json):
+        print("\n".join(_change_lines(changes)))
+
+
+def _impact(args: argparse.Namespace) -> None:
+    limits = TraversalLimits(max_depth=args.depth)
+    if args.symbols:
+        if args.base or args.head or args.merge_base:
+            raise BlindspotError("Give either symbols or versions, not both.")
+        report = analyze_symbols(args.path, args.symbols, config=_config(args), limits=limits)
+    else:
+        report = analyze_changes(
+            args.path,
+            args.base or "HEAD",
+            args.head,
+            from_merge_base=args.merge_base,
+            config=_config(args),
+            limits=limits,
+        )
+    if not _write_json(report, args.json):
+        print("\n".join(_impact_lines(report)))
+
+
+def _impact_lines(report: ImpactReport) -> list[str]:
+    stats = report.stats
+    out = [f"Analysis     {report.analysis_id}"]
+    if report.changes:
+        out += _change_lines(report.changes)
+    else:
+        out += [f"Target       {t}" for t in report.targets]
+    out += [
+        f"Affected     {stats.symbols} symbols in {stats.files} files: {stats.direct} directly, "
+        f"{stats.indirect} indirectly; {stats.potential} only potentially",
+        f"Tests        {stats.tests}",
+    ]
+    if report.broken_uses:
+        out += ["", f"Unchanged code that uses something missing ({len(report.broken_uses)})"]
+        for b in report.broken_uses:
+            lines = ",".join(map(str, b.lines))
+            out.append(f"  {b.source} {b.relation} {b.missing}  {b.file}:{lines} (old version)")
+    for title, wanted in (("Affected", False), ("Tests to run", True)):
+        chosen = [a for a in report.affected if a.is_test is wanted]
+        if chosen:
+            out += ["", f"{title} ({len(chosen)})"]
+        for a in chosen:
+            notes = "".join(
+                note
+                for note, shown in (
+                    ("  potential", a.status == "potential"),
+                    ("  also changed", a.is_changed),
+                )
+                if shown
+            )
+            out += [f"  [{a.depth}] {a.id}{notes}", f"        {a.explanation}"]
+    if report.possible_callers:
+        count = len(report.possible_callers)
+        out += ["", f"Unresolved calls with the name of a target ({count})"]
+        out += [f"  {c.file}:{c.line}  {c.name}" for c in report.possible_callers[:MAX_LISTED]]
+    if report.truncated:
+        out += ["", "Stopped at the traversal limit: more results exist."]
+    out += [f"\nWarning: {w.code}: {w.message}" for w in report.warnings]
+    return out
 
 
 def _cycles(args: argparse.Namespace) -> None:
@@ -171,6 +305,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 _scan(args)
             case "deps":
                 _deps(args)
+            case "diff":
+                _diff(args)
+            case "impact":
+                _impact(args)
             case "cycles":
                 _cycles(args)
             case _:

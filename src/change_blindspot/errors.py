@@ -17,6 +17,10 @@ class ExtractorError(BlindspotError):
     """The TypeScript extractor is unavailable, crashed, timed out or returned invalid data."""
 
 
+class GitHistoryError(BlindspotError):
+    """The directory is not a Git repository, or a version does not exist."""
+
+
 class SymbolNotFoundError(BlindspotError):
     """No symbol or file matches the query."""
 

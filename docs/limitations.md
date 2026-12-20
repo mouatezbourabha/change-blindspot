@@ -2,8 +2,7 @@
 
 ## Not implemented yet
 
-Git, impact, simulation, risk, AI, MCP and
-the dashboard. See the status table in the README.
+Hypothetical changes, risk, AI, MCP and the dashboard. See the status table in the README.
 
 ## Static analysis
 
@@ -24,6 +23,16 @@ the dashboard. See the status table in the README.
   those cannot resolve an import, the calls that depend on it are unresolved.
 - Dependencies through strings, events, HTTP, databases or dependency injection are invisible.
 
+- A method reached through an object that is passed around (`register(api)`) is not linked to the code
+  that receives the object.
+
+## Changes
+
+- Only source files are compared. Changed `package.json` and `tsconfig` files are listed, but their
+  effects are not analysed. New ones are noticed between commits, not in the working tree.
+- Both versions are read with the packages installed now.
+- Reordering statements counts as a change of code, and so does a trailing comma.
+
 ## Files
 
 - Vue, Svelte and Astro files are not read.
@@ -36,7 +45,7 @@ the dashboard. See the status table in the README.
 ## Speed
 
 Type checking dominates. Hono (428 files, 27 tsconfigs) takes tens of seconds, and every command scans
-again: there is no cache yet.
+again, once per version: there is no cache yet.
 
 ## Platform
 

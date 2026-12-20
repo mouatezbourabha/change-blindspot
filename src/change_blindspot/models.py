@@ -9,7 +9,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class Model(BaseModel):
@@ -84,6 +84,10 @@ class Symbol(Model):
     """True when there is no body: abstract method, interface member, ambient declaration."""
     is_local: bool = False
     """Declared inside a function or block, so invisible to other files."""
+    hash: str
+    """Fingerprint of its code, without comments, layout, nested symbols and its own name."""
+    tokens: int
+    """Size of that code."""
 
     @property
     def exported(self) -> bool:
@@ -211,6 +215,9 @@ class SourceFile(Model):
     path: str
     language: str
     sha256: str
+    """Of the content with Unix line endings."""
+    code_hash: str | None = None
+    """Fingerprint of the code outside symbols, imports and exports."""
     lines: int
     is_test: bool
     tsconfig: str | None = None
@@ -310,3 +317,133 @@ class Cycle(Model):
     """Every file that can reach every other one."""
     example: tuple[Dependency, ...]
     """One closed chain of imports among them."""
+
+
+# --- Changes ---
+
+
+class Version(Model):
+    label: str
+    """What was asked for: a branch, ``HEAD~1``, or ``working tree``."""
+    commit: str | None = None
+    """``None`` for the working tree."""
+
+
+class ChangeKind(StrEnum):
+    ADDED = "added"
+    REMOVED = "removed"
+    MODIFIED = "modified"
+    RENAMED = "renamed"
+    """Same code under another name or in another file. It may also be modified."""
+
+
+class Aspect(StrEnum):
+    """What differs in a symbol."""
+
+    SIGNATURE = "signature"
+    RETURN_TYPE = "return_type"
+    EXPORTS = "exports"
+    HERITAGE = "heritage"
+    CODE = "code"
+
+
+class FileChange(Model):
+    path: str
+    kind: ChangeKind
+    previous_path: str | None = None
+    top_level_code: bool = False
+    """Code outside symbols changed. It runs when the file is loaded."""
+    added_imports: tuple[str, ...] = ()
+    removed_imports: tuple[str, ...] = ()
+    cosmetic: bool = False
+    """Only comments, layout or the order of declarations changed."""
+
+
+class SymbolChange(Model):
+    id: str
+    """In the new version, or in the old one when the symbol was removed."""
+    previous_id: str | None = None
+    """Set when the identifier changed."""
+    symbol_kind: SymbolKind
+    kind: ChangeKind
+    file: str
+    line: int
+    aspects: tuple[Aspect, ...] = ()
+    before: str | None = None
+    after: str | None = None
+    """Signatures, when they differ."""
+    details: tuple[str, ...] = ()
+    """Facts about the change, such as a parameter that became required."""
+    incompatible: bool = False
+    """Existing uses may not compile any more, judging from the signature and exports alone."""
+
+
+class ChangeSet(Model):
+    base: Version
+    head: Version
+    files: tuple[FileChange, ...]
+    symbols: tuple[SymbolChange, ...]
+    configuration: tuple[str, ...] = ()
+    """Changed package.json and tsconfig files, which can affect everything."""
+
+
+# --- Impact ---
+
+
+class Affected(Model):
+    id: str
+    file: str
+    depth: int
+    status: Status
+    origins: tuple[str, ...]
+    """The targets that reach it."""
+    path: tuple[Dependency, ...]
+    """One chain of dependencies, from the nearest target."""
+    explanation: str
+    from_base: bool = False
+    """The path was read in the old version, because its target no longer exists."""
+    is_test: bool = False
+    is_changed: bool = False
+    """Also modified by the same change."""
+
+
+class BrokenUse(Model):
+    """Unchanged code that used a symbol which no longer exists."""
+
+    source: str
+    missing: str
+    relation: Relation
+    file: str
+    lines: tuple[int, ...]
+    """In the old version."""
+
+
+class ImpactStats(Model):
+    targets: int
+    direct: int
+    indirect: int
+    confirmed: int
+    potential: int
+    symbols: int
+    files: int
+    tests: int
+    max_depth: int
+
+
+class ImpactReport(Model):
+    analysis_id: str
+    """Derived from the content analysed and the question, hence stable."""
+    root: str
+    changes: ChangeSet | None
+    """``None`` when the question was about symbols rather than Git."""
+    targets: tuple[str, ...]
+    affected: tuple[Affected, ...]
+    """Nearest first. Excludes the targets themselves, unless another one reaches them."""
+    tests: tuple[str, ...]
+    broken_uses: tuple[BrokenUse, ...]
+    possible_callers: tuple[UnresolvedCall, ...]
+    """Unresolved calls that have the name of a target. Not counted as affected."""
+    stats: ImpactStats
+    limits: TraversalLimits
+    truncated: bool
+    warnings: tuple[ScanWarning, ...]

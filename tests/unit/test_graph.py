@@ -156,3 +156,17 @@ def test_commands(sample, capsys):
     assert cli.main(["cycles", sample.root]) == 0
     assert "Import cycles (1)" in capsys.readouterr().out
     assert cli.main(["deps", sample.root, "save"]) == 1
+
+
+def test_a_function_depends_on_what_it_declares(scan):
+    graph = DependencyGraph(
+        scan(
+            {
+                "a.ts": "type T = 1;\nit('checks', () => { type Actual = T; });\n"
+                "class A { m() {} }\nfunction f() { class L { m() { new A(); } } }\n"
+            }
+        )
+    )
+    assert found(graph.traverse("T")) == {"a.ts#test:checks>Actual": 1, "a.ts#test:checks": 2}
+    # A class does not depend on its members.
+    assert found(graph.traverse("a.ts#A")) == {"a.ts#f>L.m": 1}

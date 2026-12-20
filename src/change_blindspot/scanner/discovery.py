@@ -7,15 +7,15 @@ Every path left out is reported with a reason, except files that are not source 
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import PurePosixPath
 
 from pathspec import GitIgnoreSpec
 
 from ..errors import ScanLimitError
 from ..models import ScanConfig, SkippedPath, SkipReason
+from .tree import Entry, FileTree
 
 LANGUAGES = {
     ".ts": "typescript",
@@ -72,12 +72,12 @@ def is_secret_name(name: str) -> bool:
     return SECRET_NAME.search(name.lower()) is not None
 
 
-def _read_gitignore(directory: Path) -> GitIgnoreSpec | None:
-    path = directory / ".gitignore"
-    if path.is_symlink() or not path.is_file():
+def _read_gitignore(tree: FileTree, prefix: str, entries: list[Entry]) -> GitIgnoreSpec | None:
+    if not any(e.name == ".gitignore" and not e.is_directory and not e.is_link for e in entries):
         return None
     try:
-        return GitIgnoreSpec.from_lines(path.read_text("utf-8", errors="replace").splitlines())
+        text = tree.read(prefix + ".gitignore").decode("utf-8", "replace")
+        return GitIgnoreSpec.from_lines(text.splitlines())
     except (OSError, ValueError):
         return None
 
@@ -91,18 +91,16 @@ def _is_ignored(path: str, specs: list[tuple[str, GitIgnoreSpec]]) -> bool:
     return False
 
 
-def discover(root: Path, config: ScanConfig) -> Discovery:
+def discover(tree: FileTree, config: ScanConfig) -> Discovery:
     found = Discovery()
     user_spec = GitIgnoreSpec.from_lines(config.exclude)
 
     def skip(path: str, reason: SkipReason) -> None:
         found.skipped.append(SkippedPath(path=path, reason=reason))
 
-    def visit_file(entry: Path, path: str) -> None:
-        language = LANGUAGES.get(entry.suffix.lower())
-        if language is None:
-            return
-        name = entry.name.lower()
+    def visit_file(path: str) -> None:
+        name = path.rpartition("/")[2].lower()
+        language = LANGUAGES[PurePosixPath(name).suffix]
         if is_secret_name(name):
             return skip(path, SkipReason.SECRET)
         if DECLARATION_NAME.search(name) and not config.include_declarations:
@@ -110,9 +108,9 @@ def discover(root: Path, config: ScanConfig) -> Discovery:
         if GENERATED_NAME.search(name):
             return skip(path, SkipReason.GENERATED)
         try:
-            if entry.stat().st_size > config.max_file_bytes:
+            if tree.size(path) > config.max_file_bytes:
                 return skip(path, SkipReason.TOO_LARGE)
-            content = entry.read_bytes()
+            content = tree.read(path)
         except OSError:
             return skip(path, SkipReason.UNREADABLE)
         if GENERATED_MARKER.search(content[:1024]):
@@ -126,28 +124,28 @@ def discover(root: Path, config: ScanConfig) -> Discovery:
             DiscoveredFile(
                 path=path,
                 language=language,
-                sha256=hashlib.sha256(content).hexdigest(),
+                sha256=hashlib.sha256(content.replace(b"\r\n", b"\n")).hexdigest(),
                 lines=len(content.splitlines()),
                 is_test=TEST_PATH.search(path) is not None,
             )
         )
 
-    def visit_directory(
-        directory: Path, prefix: str, specs: list[tuple[str, GitIgnoreSpec]]
-    ) -> None:
-        if config.respect_gitignore and (spec := _read_gitignore(directory)):
-            specs = [*specs, (prefix, spec)]
+    def visit_directory(prefix: str, specs: list[tuple[str, GitIgnoreSpec]]) -> None:
         try:
-            entries = sorted(os.scandir(directory), key=lambda e: e.name)
+            entries = sorted(tree.entries(prefix), key=lambda e: e.name)
         except OSError:
             return skip(prefix or ".", SkipReason.UNREADABLE)
+        if config.respect_gitignore and (spec := _read_gitignore(tree, prefix, entries)):
+            specs = [*specs, (prefix, spec)]
         for entry in entries:
+            if entry.name == ".git":
+                continue  # Not part of the content, hence not worth reporting.
             path = prefix + entry.name
-            if entry.is_symlink() or entry.is_junction():
+            if entry.is_link:
                 skip(path, SkipReason.SYMLINK)
                 continue
-            is_directory = entry.is_dir(follow_symlinks=False)
-            if not is_directory and Path(entry.name).suffix.lower() not in LANGUAGES:
+            is_directory = entry.is_directory
+            if not is_directory and PurePosixPath(entry.name.lower()).suffix not in LANGUAGES:
                 continue
             candidate = path + "/" if is_directory else path
             excluded = entry.name in EXCLUDED_DIRECTORIES or (
@@ -160,11 +158,11 @@ def discover(root: Path, config: ScanConfig) -> Discovery:
             elif _is_ignored(candidate, specs):
                 skip(candidate, SkipReason.GITIGNORE)
             elif is_directory:
-                visit_directory(Path(entry.path), candidate, specs)
+                visit_directory(candidate, specs)
             else:
-                visit_file(Path(entry.path), path)
+                visit_file(path)
 
-    visit_directory(root, "", [])
+    visit_directory("", [])
     found.files.sort(key=lambda f: f.path)
     found.skipped.sort(key=lambda s: s.path)
     return found

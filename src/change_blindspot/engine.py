@@ -5,27 +5,195 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import time
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
+from .analyzer import analyze, compare
+from .analyzer.impact import Version as AnalyzedVersion
+from .graph import DependencyGraph
 from .log import event
-from .models import ScanConfig, ScanResult, ScanStats, ScanWarning, SourceFile, SymbolKind
-from .parser import extract
-from .scanner import discover, resolve_repository
+from .models import (
+    ChangeSet,
+    ImpactReport,
+    ScanConfig,
+    ScanResult,
+    ScanStats,
+    ScanWarning,
+    SourceFile,
+    SymbolKind,
+    TraversalLimits,
+    Version,
+)
+from .parser import Overlay, extract
+from .scanner import (
+    Discovery,
+    FileTree,
+    WorkingTree,
+    discover,
+    is_secret_name,
+    resolve_repository,
+)
+from .vcs import CommitTree, GitRepository
+
+CONFIGURATION = re.compile(r"(^|/)(package|[jt]sconfig[^/]*)\.json$")
+SUPPORTING = re.compile(r"\.json$|\.d\.([^./]+\.)?[cm]?ts$")
+
+
+@dataclass(frozen=True)
+class Comparison:
+    before: ScanResult
+    after: ScanResult
+    changes: ChangeSet
+
+
+MAX_CONFIGURATION_BYTES = 1_000_000
 
 
 def scan_repository(path: str | Path, config: ScanConfig | None = None) -> ScanResult:
     """Scan a repository without modifying it or running any of its code."""
     config = config or ScanConfig()
     root = resolve_repository(path)
-    started = time.perf_counter()
-    event(logging.INFO, "scan_started", root=str(root))
+    return _scan(root, discover(WorkingTree(root), config), config)
 
-    discovery = discover(root, config)
+
+def compare_versions(
+    path: str | Path,
+    base: str = "HEAD",
+    head: str | None = None,
+    *,
+    from_merge_base: bool = False,
+    config: ScanConfig | None = None,
+) -> Comparison:
+    """Compare two commits, or a commit with the working tree when ``head`` is ``None``.
+
+    With ``from_merge_base``, start where the two versions diverged, as a pull request does.
+    """
+    config = config or ScanConfig()
+    root = resolve_repository(path)
+    with GitRepository(root) as repository:
+        old = repository.resolve(base)
+        new = repository.resolve(head) if head else Version(label="working tree")
+        if from_merge_base:
+            old = repository.merge_base(old, new if head else repository.resolve("HEAD"))
+        old_tree = repository.tree(old)
+        new_tree = repository.tree(new) if head else WorkingTree(root)
+        # A submodule is another repository: its files are on disk, but not in the commit.
+        config = config.model_copy(
+            update={"exclude": (*config.exclude, *(f"/{p}/" for p in old_tree.submodules))}
+        )
+        old_files, new_files = discover(old_tree, config), discover(new_tree, config)
+        configuration = _changed_configuration(old_tree, new_tree)
+        old_overlay = _overlay(old_tree, old_files)
+        new_overlay = _overlay(new_tree, new_files) if isinstance(new_tree, CommitTree) else None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        after = pool.submit(_scan, root, new_files, config, new_overlay)
+        if old_files.files == new_files.files and not configuration:
+            before = after
+        else:
+            before = pool.submit(_scan, root, old_files, config, old_overlay)
+        scans = before.result(), after.result()
+    return Comparison(*scans, changes=compare(*scans, old, new, configuration))
+
+
+def analyze_changes(
+    path: str | Path,
+    base: str = "HEAD",
+    head: str | None = None,
+    *,
+    from_merge_base: bool = False,
+    config: ScanConfig | None = None,
+    limits: TraversalLimits | None = None,
+) -> ImpactReport:
+    """Find what the difference between two versions may affect."""
+    found = compare_versions(path, base, head, from_merge_base=from_merge_base, config=config)
+    return analyze(
+        found.after.root,
+        AnalyzedVersion(DependencyGraph(found.after), found.after.fingerprint),
+        [],
+        limits or TraversalLimits(),
+        changes=found.changes,
+        base=AnalyzedVersion(DependencyGraph(found.before), found.before.fingerprint),
+        warnings=found.after.warnings,
+    )
+
+
+def analyze_symbols(
+    path: str | Path,
+    symbols: Sequence[str],
+    *,
+    config: ScanConfig | None = None,
+    limits: TraversalLimits | None = None,
+) -> ImpactReport:
+    """Find what a change of these symbols or files may affect, whatever the change."""
+    scan = scan_repository(path, config)
+    graph = DependencyGraph(scan)
+    return analyze(
+        scan.root,
+        AnalyzedVersion(graph, scan.fingerprint),
+        [graph.resolve(s) for s in symbols],
+        limits or TraversalLimits(),
+        warnings=scan.warnings,
+    )
+
+
+def _changed_configuration(old: CommitTree, new: FileTree) -> list[str]:
+    paths = set(old.paths)
+    if isinstance(new, CommitTree):
+        paths.update(new.paths)
+    return [
+        p
+        for p in paths
+        if CONFIGURATION.search(p) and "node_modules/" not in p and _text(old, p) != _text(new, p)
+    ]
+
+
+def _text(tree: FileTree, path: str) -> str | None:
+    try:
+        if tree.size(path) > MAX_CONFIGURATION_BYTES:
+            return None
+        return decode(tree.read(path)).replace("\r\n", "\n")
+    except (OSError, KeyError):
+        return None
+
+
+def _overlay(tree: CommitTree, discovery: Discovery) -> Overlay:
+    """Everything the compiler may need from a commit, held in memory."""
+    selected = {f.path for f in discovery.files}
+    texts: dict[str, str] = {}
+    others: list[str] = []
+    for path in tree.paths:
+        if "node_modules/" in path:
+            continue
+        needed = path in selected
+        if not needed and SUPPORTING.search(path) and not is_secret_name(path.rpartition("/")[2]):
+            needed = tree.size(path) <= MAX_CONFIGURATION_BYTES
+        if needed:
+            texts[path] = decode(tree.read(path))
+        else:
+            others.append(path)
+    return Overlay(texts, others)
+
+
+def decode(content: bytes) -> str:
+    """Decode a source file as TypeScript does: UTF-8 unless a byte order mark says otherwise."""
+    if content.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return content.decode("utf-16", "replace")
+    return content.decode("utf-8-sig", "replace")
+
+
+def _scan(
+    root: Path, discovery: Discovery, config: ScanConfig, overlay: Overlay | None = None
+) -> ScanResult:
+    started = time.perf_counter()
+    event(logging.INFO, "scan_started", root=str(root), from_git=overlay is not None)
     paths = [f.path for f in discovery.files]
-    extraction = extract(root, paths, config.timeout_seconds) if paths else None
+    extraction = extract(root, paths, config.timeout_seconds, overlay) if paths else None
     extracted = {f.path: f for f in extraction.files} if extraction else {}
     ordered = [extracted[p] for p in paths if p in extracted]
 
@@ -35,6 +203,7 @@ def scan_repository(path: str | Path, config: ScanConfig | None = None) -> ScanR
             path=f.path,
             language=f.language,
             sha256=f.sha256,
+            code_hash=extracted[f.path].code_hash if f.path in extracted else None,
             lines=f.lines,
             is_test=f.is_test or f.path in with_tests,
             tsconfig=extracted[f.path].tsconfig if f.path in extracted else None,

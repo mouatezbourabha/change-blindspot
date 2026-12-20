@@ -4,7 +4,12 @@ version = "0.1.0"
 description = "Predictive software impact analysis for TypeScript and JavaScript repositories."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["networkx>=3.4", "pathspec>=0.12", "pydantic>=2.10"]
+dependencies = [
+    "gitpython>=3.2.1",
+    "networkx>=3.4",
+    "pathspec>=0.12",
+    "pydantic>=2.10",
+]
 
 [project.scripts]
 blindspot = "change_blindspot.cli:main"

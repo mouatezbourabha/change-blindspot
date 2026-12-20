@@ -153,6 +153,7 @@ function extractSymbols(sf, checker) {
     const symbol = {
       name,
       kind,
+      node,
       start_line: line(node.getStart(sf)),
       end_line: line(node.getEnd()),
       parent: context.parent,

@@ -1,9 +1,9 @@
 # Architecture
 
 ```
-repository (read-only)
-   |
-   v
+working tree        commit, read by vcs/ from the Git object database
+   |                   |
+   v                   v
 scanner/     Python    selects files, hashes them, reports what it leaves out
    |
    v
@@ -15,6 +15,9 @@ engine.py    scan_repository() -> ScanResult
    |
    v
 graph/       DependencyGraph(scan): lookup, traversal, paths, cycles
+   |
+   v
+analyzer/    compare(before, after) -> ChangeSet, analyze(...) -> ImpactReport
    |
    v
 cli.py       (later: MCP server and local HTTP API, on the same functions)
@@ -29,11 +32,19 @@ module node. An edge goes from the dependent to what it depends on, and carries 
 detection method and status. NetworkX stores it; `DependencyGraph` is the only code that knows.
 
 Traversal follows uses, never containment: if a method of a class is affected, the rest of the class
-is not. Asking about a class or a file does include its members. A file that imports a symbol is a
+is not. The exception is a function, which depends on what it declares inside itself. Asking about a class or a file does include its members. A file that imports a symbol is a
 direct dependent, and the traversal stops there. Limits on depth and size are always applied, and a
 truncated answer says so.
 
 ## Decisions
+
+**A commit is scanned in memory.** Its files are read from the object database and passed to the
+extractor as an overlay over the repository. Nothing is checked out or written, and packages come from
+the installed `node_modules`. The same mechanism will serve hypothetical changes in milestone 4.
+
+**Changes are compared as symbols, not lines.** Each symbol has a fingerprint of its tokens, without
+comments, layout or nested symbols. Moving or reformatting code is therefore not a change, and a changed
+method does not count as a change of its class.
 
 **Targets are recorded as positions, then matched to symbols.** Files of a monorepo are compiled by
 several programs, whose objects cannot be compared. Positions can.

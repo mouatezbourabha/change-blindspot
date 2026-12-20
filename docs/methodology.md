@@ -39,6 +39,35 @@ member that is not a symbol, such as a field, count as uses of the class.
 Calls to external packages are neither edges nor unresolved. Calls to a callback received as a
 parameter are not listed: the dependency is recorded where the function is passed.
 
+## Changes
+
+| Kind | Meaning |
+|---|---|
+| `added`, `removed` | The identifier exists in one version only |
+| `modified` | The signature, return type, exports, base types or code differ |
+| `renamed` | One removed and one added symbol hold the same code |
+
+Renames are matched only when there is a single candidate on each side and at least 12 tokens of code.
+Otherwise the result is an addition and a removal. Files are matched when half of their code is shared.
+
+A change is `incompatible` when existing uses may stop compiling, judging from the signature, the return
+type and the exports alone: a removed or required parameter, another type, a lost export. This is a
+reading of declarations, not a compilation.
+
+When only an inferred return type differs and the code of the symbol does not, the symbol is not
+reported: the cause is elsewhere.
+
+## Impact
+
+Each changed symbol is followed to everything that depends on it. A removed symbol is followed in the
+old version, the only one where it has uses; these entries are marked `from_base`. New symbols are not
+followed, since whatever uses them changed too, unless they override a member of a base type. Code
+outside symbols is followed to the files that import it.
+
+`broken_uses` lists unchanged code that used a symbol which no longer exists and found no replacement.
+
+*Affected* means that a chain of dependencies exists. It does not mean that something will break.
+
 ## Import status
 
 | Status | Meaning |
@@ -85,5 +114,17 @@ limitation. Two in hono come from a package whose tsconfig cannot resolve an imp
 The other eight are not errors of the engine: the script uses a single tsconfig, or follows
 `module.exports = express()` to a function that the line does not use.
 
-Both tools rely on the TypeScript type checker, so this is not a fully independent proof. Members of
+5. On real commits, every changed line reported by `git diff -w` must belong to something the engine
+   reports as changed, and every modified symbol must contain a changed line.
+
+| Repository | Commits | Changed lines | Symbol changes | Lines not covered | Groundless changes |
+|---|---|---|---|---|---|
+| express | 25 | 2035 | 51 | 0 | 0 |
+| zustand | 25 | 38090 | 116 | 0 | 0 |
+| hono | 6 | 232 | 45 | 0 | 0 |
+
+Most lines in zustand are in files that are not source code, which the check ignores. It verifies what
+changed, not the impact, which relies on the graph and on tests with known answers.
+
+About check 4: both tools rely on the TypeScript type checker, so this is not a fully independent proof. Members of
 classes are covered by the tests only.

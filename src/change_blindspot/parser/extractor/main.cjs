@@ -8,11 +8,12 @@ const { groupByProject } = require("./projects.cjs");
 const {
   declarationKey, extractReferences, linkReferences,
 } = require("./references.cjs");
+const { hashSymbols } = require("./hashes.cjs");
 const { extractSymbols } = require("./symbols.cjs");
 
 function main() {
   const request = JSON.parse(fs.readFileSync(0, "utf8"));
-  const repo = createRepository(request.root, request.files);
+  const repo = createRepository(request.root, request.files, request.overlay);
   const isDeclared = createPackageIndex(repo);
   const files = [];
   const declarations = new Map();
@@ -35,6 +36,7 @@ function main() {
       }
       const { symbols, exports, nodes } = extractSymbols(sf, checker);
       const imports = extractImports(sf, path, { repo, program, host, cache, isDeclared });
+      const codeHash = hashSymbols(sf, symbols, nodes);
       const { references, unresolved } = extractReferences(sf, checker, repo, nodes, imports);
       for (const [node, symbol] of nodes) {
         declarations.set(declarationKey(path, node), { id: `${path}#${symbol.id}` });
@@ -42,11 +44,12 @@ function main() {
       files.push({
         path,
         tsconfig: group.tsconfig,
+        code_hash: codeHash,
         parse_errors: program.getSyntacticDiagnostics(sf).map((d) => ({
           line: sf.getLineAndCharacterOfPosition(d.start ?? 0).line + 1,
           message: ts.flattenDiagnosticMessageText(d.messageText, " "),
         })),
-        symbols: symbols.map(({ parent, separator, ...s }) => ({
+        symbols: symbols.map(({ parent, separator, node, ...s }) => ({
           ...s,
           parent_id: parent?.id ?? null,
           return_type: s.return_type ? repo.scrub(s.return_type) : null,
