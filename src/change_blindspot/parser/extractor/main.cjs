@@ -1,0 +1,53 @@
+"use strict";
+// Protocol: one JSON request on stdin ({ root, files }), one JSON response on stdout.
+const fs = require("node:fs");
+const ts = require("typescript");
+const { createRepository } = require("./host.cjs");
+const { createPackageIndex, extractImports } = require("./imports.cjs");
+const { groupByProject } = require("./projects.cjs");
+const { extractSymbols } = require("./symbols.cjs");
+
+function main() {
+  const request = JSON.parse(fs.readFileSync(0, "utf8"));
+  const repo = createRepository(request.root, request.files);
+  const isDeclared = createPackageIndex(repo);
+  const files = [];
+  const warnings = [];
+  const warn = (code, message) => warnings.push({ code, message });
+
+  for (const group of groupByProject(repo, request.files, warn)) {
+    const host = repo.compilerHost(group.options);
+    const rootNames = [...group.files.map(repo.absolute), ...group.ambient];
+    const program = ts.createProgram(rootNames, group.options, host);
+    const checker = program.getTypeChecker();
+    const cache = ts.createModuleResolutionCache(
+      repo.root, host.getCanonicalFileName, group.options,
+    );
+    for (const path of group.files) {
+      const sf = program.getSourceFile(repo.absolute(path));
+      if (!sf) {
+        warn("not_parsed", `${path}: the compiler could not load this file.`);
+        continue;
+      }
+      const { symbols, exports } = extractSymbols(sf, checker);
+      files.push({
+        path,
+        tsconfig: group.tsconfig,
+        parse_errors: program.getSyntacticDiagnostics(sf).map((d) => ({
+          line: sf.getLineAndCharacterOfPosition(d.start ?? 0).line + 1,
+          message: ts.flattenDiagnosticMessageText(d.messageText, " "),
+        })),
+        symbols: symbols.map(({ parent, separator, ...s }) => ({
+          ...s,
+          parent_id: parent?.id ?? null,
+          return_type: s.return_type ? repo.scrub(s.return_type) : null,
+        })),
+        exports: exports.map(({ symbol, ...e }) => ({ ...e, symbol_id: symbol?.id ?? null })),
+        imports: extractImports(sf, path, { repo, program, host, cache, isDeclared }),
+      });
+    }
+  }
+  return { typescript: ts.version, files, warnings };
+}
+
+fs.writeFileSync(1, JSON.stringify(main()));

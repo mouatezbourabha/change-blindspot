@@ -1,0 +1,32 @@
+# Written by hand from the sources of sample-shop, then checked against the engine.
+# file:line  kind  specifier  ->  status  [target or reason]  {imported names}
+
+src/domain/customer.ts:1 static ./entity -> internal src/domain/entity.ts {Entity}
+src/domain/customer.ts:2 static ./order -> internal src/domain/order.ts {Order}
+src/domain/order.ts:1 static ./customer -> internal src/domain/customer.ts {Customer}
+src/domain/order.ts:2 static ./entity -> internal src/domain/entity.ts {Entity}
+src/index.ts:1 reexport ./domain/order -> internal src/domain/order.ts {Order}
+src/index.ts:2 reexport ./domain/customer -> internal src/domain/customer.ts {Customer}
+src/index.ts:3 reexport ./pricing/total -> internal src/pricing/total.ts {calculateTotal as total}
+src/index.ts:4 reexport ./repositories/repository -> internal src/repositories/repository.ts {*}
+src/index.ts:5 reexport ./services/checkout -> internal src/services/checkout.ts {CheckoutService}
+src/legacy/audit.cjs:1 require node:path -> external {* as path}
+src/plugins/loader.ts:1 static ./does-not-exist -> unresolved file_not_found {missingHelper}
+src/plugins/loader.ts:4 dynamic ? -> unresolved computed_specifier {}
+src/plugins/loader.ts:10 dynamic ../pricing/tax -> internal src/pricing/tax.ts {}
+src/pricing/discount.ts:1 static ../domain/customer -> internal src/domain/customer.ts {type Customer}
+src/pricing/total.ts:1 static @/domain/order -> internal src/domain/order.ts {type Order}
+src/pricing/total.ts:2 static ./discount -> internal src/pricing/discount.ts {applyDiscount, discountFor}
+src/pricing/total.ts:3 static ./tax -> internal src/pricing/tax.ts {computeTax}
+src/repositories/memory.ts:1 static ../domain/entity -> internal src/domain/entity.ts {type Entity}
+src/repositories/memory.ts:2 static ./repository -> internal src/repositories/repository.ts {type Repository}
+src/services/checkout.ts:1 static ../domain/order -> internal src/domain/order.ts {type Order}
+src/services/checkout.ts:2 static ../pricing/total -> internal src/pricing/total.ts {calculateTotal}
+src/services/checkout.ts:3 static ../repositories/repository -> internal src/repositories/repository.ts {type Repository}
+src/services/checkout.ts:4 static ../legacy/format.js -> internal src/legacy/format.js {formatPrice}
+tests/checkout.test.ts:1 static vitest -> external {expect, it}
+tests/checkout.test.ts:2 static ../src -> internal src/index.ts {Customer, Order}
+tests/checkout.test.ts:3 static ../src/repositories/memory -> internal src/repositories/memory.ts {MemoryRepository}
+tests/checkout.test.ts:4 static ../src/services/checkout -> internal src/services/checkout.ts {default as CheckoutService}
+tests/total.test.ts:1 static vitest -> external {expect, it}
+tests/total.test.ts:2 static ../src -> internal src/index.ts {Customer, Order, total}

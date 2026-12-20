@@ -1,0 +1,8 @@
+{
+  "name": "change-blindspot-extractor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only TypeScript symbol extractor used by the Python engine.",
+  "engines": { "node": ">=22.13" },
+  "dependencies": { "typescript": "6.0.3" }
+}

@@ -1,0 +1,170 @@
+"""Walks a repository and selects source files.
+
+Symbolic links and junctions are never followed, so the walk cannot leave the root or loop.
+Every path left out is reported with a reason, except files that are not source code.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from pathspec import GitIgnoreSpec
+
+from ..errors import ScanLimitError
+from ..models import ScanConfig, SkippedPath, SkipReason
+
+LANGUAGES = {
+    ".ts": "typescript",
+    ".mts": "typescript",
+    ".cts": "typescript",
+    ".tsx": "tsx",
+    ".js": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
+    ".jsx": "jsx",
+}
+
+EXCLUDED_DIRECTORIES = frozenset(
+    {
+        ".cache", ".git", ".hg", ".idea", ".next", ".nuxt", ".output", ".parcel-cache",
+        ".svelte-kit", ".svn", ".turbo", ".venv", ".vercel", ".vscode", ".yarn",
+        "__generated__", "bower_components", "coverage", "dist", "generated",
+        "node_modules", "venv",
+    }
+)  # fmt: skip
+
+# Usually build output, sometimes source code. When the repository has a .gitignore that
+# applies and does not list them, they are versioned, hence scanned.
+AMBIGUOUS_DIRECTORIES = frozenset({"build", "out"})
+
+# Matched on the lower-cased file name. A source file can hold secrets too.
+SECRET_NAME = re.compile(
+    r"^\.env($|[._-])|^(secret|secrets|credential|credentials)\.|\.(secret|secrets)\."
+)
+DECLARATION_NAME = re.compile(r"\.d\.([^.]+\.)?[cm]?ts$")
+GENERATED_NAME = re.compile(
+    r"\.min\.[cm]?js$|[.-]bundle\.[cm]?js$|\.(generated|gen)\.[cm]?[jt]sx?$"
+)
+GENERATED_MARKER = re.compile(rb"^\s*(//|/?\*+).*(@generated\b|DO NOT EDIT)", re.MULTILINE)
+TEST_PATH = re.compile(r"(^|/)__tests__/|\.(test|spec)\.[cm]?[jt]sx?$")
+
+
+@dataclass(frozen=True)
+class DiscoveredFile:
+    path: str
+    language: str
+    sha256: str
+    lines: int
+    is_test: bool
+
+
+@dataclass
+class Discovery:
+    files: list[DiscoveredFile] = field(default_factory=list[DiscoveredFile])
+    skipped: list[SkippedPath] = field(default_factory=list[SkippedPath])
+
+
+def is_secret_name(name: str) -> bool:
+    return SECRET_NAME.search(name.lower()) is not None
+
+
+def _read_gitignore(directory: Path) -> GitIgnoreSpec | None:
+    path = directory / ".gitignore"
+    if path.is_symlink() or not path.is_file():
+        return None
+    try:
+        return GitIgnoreSpec.from_lines(path.read_text("utf-8", errors="replace").splitlines())
+    except (OSError, ValueError):
+        return None
+
+
+def _is_ignored(path: str, specs: list[tuple[str, GitIgnoreSpec]]) -> bool:
+    """The deepest .gitignore with an opinion wins, as in Git."""
+    for prefix, spec in reversed(specs):
+        verdict = spec.check_file(path[len(prefix) :]).include
+        if verdict is not None:
+            return verdict
+    return False
+
+
+def discover(root: Path, config: ScanConfig) -> Discovery:
+    found = Discovery()
+    user_spec = GitIgnoreSpec.from_lines(config.exclude)
+
+    def skip(path: str, reason: SkipReason) -> None:
+        found.skipped.append(SkippedPath(path=path, reason=reason))
+
+    def visit_file(entry: Path, path: str) -> None:
+        language = LANGUAGES.get(entry.suffix.lower())
+        if language is None:
+            return
+        name = entry.name.lower()
+        if is_secret_name(name):
+            return skip(path, SkipReason.SECRET)
+        if DECLARATION_NAME.search(name) and not config.include_declarations:
+            return skip(path, SkipReason.DECLARATION)
+        if GENERATED_NAME.search(name):
+            return skip(path, SkipReason.GENERATED)
+        try:
+            if entry.stat().st_size > config.max_file_bytes:
+                return skip(path, SkipReason.TOO_LARGE)
+            content = entry.read_bytes()
+        except OSError:
+            return skip(path, SkipReason.UNREADABLE)
+        if GENERATED_MARKER.search(content[:1024]):
+            return skip(path, SkipReason.GENERATED)
+        if len(found.files) >= config.max_files:
+            raise ScanLimitError(
+                f"More than {config.max_files} source files. "
+                "Exclude some directories or raise max_files."
+            )
+        found.files.append(
+            DiscoveredFile(
+                path=path,
+                language=language,
+                sha256=hashlib.sha256(content).hexdigest(),
+                lines=len(content.splitlines()),
+                is_test=TEST_PATH.search(path) is not None,
+            )
+        )
+
+    def visit_directory(
+        directory: Path, prefix: str, specs: list[tuple[str, GitIgnoreSpec]]
+    ) -> None:
+        if config.respect_gitignore and (spec := _read_gitignore(directory)):
+            specs = [*specs, (prefix, spec)]
+        try:
+            entries = sorted(os.scandir(directory), key=lambda e: e.name)
+        except OSError:
+            return skip(prefix or ".", SkipReason.UNREADABLE)
+        for entry in entries:
+            path = prefix + entry.name
+            if entry.is_symlink() or entry.is_junction():
+                skip(path, SkipReason.SYMLINK)
+                continue
+            is_directory = entry.is_dir(follow_symlinks=False)
+            if not is_directory and Path(entry.name).suffix.lower() not in LANGUAGES:
+                continue
+            candidate = path + "/" if is_directory else path
+            excluded = entry.name in EXCLUDED_DIRECTORIES or (
+                entry.name in AMBIGUOUS_DIRECTORIES and not specs
+            )
+            if is_directory and excluded:
+                skip(candidate, SkipReason.DIRECTORY)
+            elif user_spec.match_file(candidate):
+                skip(candidate, SkipReason.USER_PATTERN)
+            elif _is_ignored(candidate, specs):
+                skip(candidate, SkipReason.GITIGNORE)
+            elif is_directory:
+                visit_directory(Path(entry.path), candidate, specs)
+            else:
+                visit_file(Path(entry.path), path)
+
+    visit_directory(root, "", [])
+    found.files.sort(key=lambda f: f.path)
+    found.skipped.sort(key=lambda s: s.path)
+    return found

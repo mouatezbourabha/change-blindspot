@@ -1,0 +1,59 @@
+# Written by hand from the sources of sample-shop, then checked against the engine.
+# kind  id  first-last  [signature]  [exported as ...]  [extends ...]  [implements ...]  [flags]
+# "->" is a declared return type, "~>" a type inferred by TypeScript.
+
+class src/domain/customer.ts#Customer 4-22 | exported as Customer | extends Entity
+constructor src/domain/customer.ts#Customer.constructor 7-9 | (id: string, name: string, vip?=)
+method src/domain/customer.ts#Customer.placeOrder 11-13 | (order: Order) -> void
+getter src/domain/customer.ts#Customer.orderCount 15-17 | () ~> number
+method src/domain/customer.ts#Customer.describe 19-21 | () -> string
+
+class src/domain/entity.ts#Entity 1-9 | exported as Entity | abstract
+constructor src/domain/entity.ts#Entity.constructor 2-2 | (id: string)
+method src/domain/entity.ts#Entity.equals 4-6 | (other: Entity) -> boolean
+method src/domain/entity.ts#Entity.describe 8-8 | () -> string | abstract
+
+interface src/domain/order.ts#OrderLine 4-8 | exported as OrderLine
+type_alias src/domain/order.ts#OrderStatus 10-10 | exported as OrderStatus
+class src/domain/order.ts#Order 12-30 | exported as Order | extends Entity
+constructor src/domain/order.ts#Order.constructor 15-17 | (id: string, customer: Customer, lines: OrderLine[])
+method src/domain/order.ts#Order.markPaid 19-21 | () -> void
+method src/domain/order.ts#Order.describe 23-25 | () -> string
+method src/domain/order.ts#Order.empty 27-29 | (customer: Customer) -> Order | static
+
+function src/legacy/audit.cjs#audit 3-5 | (entry) | exported as audit
+function src/legacy/audit.cjs#purge 8-10 | (days) | exported as purge
+
+function src/legacy/format.js#formatPrice 5-7 | (amount: number) -> string | exported as formatPrice
+variable src/legacy/format.js#formatters 9-14 | exported as formatters
+method src/legacy/format.js#formatters.upper 11-13 | (text)
+
+function src/plugins/loader.ts#loadPlugin 3-7 | (name: string) -> Promise<unknown> | exported as loadPlugin | async
+function src/plugins/loader.ts#default 9-11 | () ~> Promise<typeof import("../pricing/tax")> | exported as default
+
+enum src/pricing/discount.ts#DiscountKind 3-6 | exported as DiscountKind
+function src/pricing/discount.ts#discountFor 8-9 | (customer: Customer) -> DiscountKind | exported as discountFor
+function src/pricing/discount.ts#applyDiscount 13-16 | (amount: number, kind: DiscountKind, cap?=) -> number | exported as applyDiscount | overloads 2
+function src/pricing/discount.ts#applyDiscount>clamp 14-14 | (value: number) ~> number | local
+
+variable src/pricing/tax.ts#TAX_RATE 1-1 | exported as TAX_RATE
+function src/pricing/tax.ts#computeTax 3-5 | (amount: number, rate?: number=) -> number | exported as computeTax
+function src/pricing/tax.ts#round 7-9 | (value: number) ~> number | exported as round
+
+function src/pricing/total.ts#subtotal 5-7 | (order: Order) -> number
+function src/pricing/total.ts#calculateTotal 9-12 | (order: Order) -> number | exported as calculateTotal
+
+class src/repositories/memory.ts#MemoryRepository 4-12 | exported as MemoryRepository | implements Repository<T>
+method src/repositories/memory.ts#MemoryRepository.save 7-9 | (item: T) -> void
+method src/repositories/memory.ts#MemoryRepository.find 11-11 | (id: string) -> T | undefined
+
+interface src/repositories/repository.ts#Repository 1-4 | exported as Repository
+method src/repositories/repository.ts#Repository.save 2-2 | (item: T) -> void | abstract
+method src/repositories/repository.ts#Repository.find 3-3 | (id: string) -> T | undefined | abstract
+
+interface src/services/checkout.ts#Receipt 6-9 | exported as Receipt
+class src/services/checkout.ts#CheckoutService 11-20 | exported as CheckoutService, default
+constructor src/services/checkout.ts#CheckoutService.constructor 12-12 | (repository: Repository<Order>)
+method src/services/checkout.ts#CheckoutService.checkout 14-19 | (order: Order) -> Promise<Receipt> | async
+
+function tests/total.test.ts#makeOrder 4-7 | (vip: boolean) -> Order

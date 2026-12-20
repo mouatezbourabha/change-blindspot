@@ -1,0 +1,136 @@
+"""Runs the Node.js extractor and validates what it returns.
+
+Node.js runs under its permission model: it can read the repository and the extractor,
+and can neither write files nor start processes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from ..errors import ExtractorError
+from ..models import Export, Import, Model, ParseError, ScanWarning, Symbol
+
+EXTRACTOR_DIR = Path(__file__).resolve().parent / "extractor"
+MINIMUM_NODE = (22, 13)
+NODE_VARIABLE = "BLINDSPOT_NODE"
+# Enough to start Node.js. NODE_OPTIONS is left out on purpose: it can load code.
+PASSED_VARIABLES = frozenset({"PATH", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR"})
+
+
+class ExtractedFile(Model):
+    path: str
+    tsconfig: str | None
+    parse_errors: tuple[ParseError, ...]
+    symbols: tuple[Symbol, ...]
+    exports: tuple[Export, ...]
+    imports: tuple[Import, ...]
+
+
+class Extraction(Model):
+    typescript: str
+    files: tuple[ExtractedFile, ...]
+    warnings: tuple[ScanWarning, ...]
+
+
+@dataclass(frozen=True)
+class ExtractorInfo:
+    node: str
+    node_version: str
+    typescript_version: str
+
+
+def _find_node(repository: Path | None) -> str:
+    found = os.environ.get(NODE_VARIABLE) or shutil.which("node")
+    if not found:
+        raise ExtractorError(
+            f"Node.js was not found. Install version 22.13 or later, or set {NODE_VARIABLE}."
+        )
+    node = Path(found).resolve()
+    # On Windows, the current directory may be searched first: never run a planted binary.
+    if repository and node.is_relative_to(repository):
+        raise ExtractorError(f"Refusing to run a Node.js binary from the repository: {node}")
+    return str(node)
+
+
+def _environment() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if k.upper() in PASSED_VARIABLES}
+
+
+def check_extractor(repository: Path | None = None) -> ExtractorInfo:
+    """Check that Node.js and the TypeScript compiler are usable."""
+    node = _find_node(repository)
+    try:
+        version = subprocess.run(  # noqa: S603
+            [node, "--version"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+            env=_environment(),
+            cwd=EXTRACTOR_DIR,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ExtractorError(f"Node.js could not be started: {node}") from error
+    match = re.match(r"v(\d+)\.(\d+)", version)
+    if not match or (int(match[1]), int(match[2])) < MINIMUM_NODE:
+        raise ExtractorError(f"Node.js 22.13 or later is required, found {version or 'nothing'}.")
+    manifest = EXTRACTOR_DIR / "node_modules" / "typescript" / "package.json"
+    if not manifest.is_file():
+        raise ExtractorError(
+            f'The TypeScript compiler is not installed. Run: npm ci --prefix "{EXTRACTOR_DIR}"'
+        )
+    return ExtractorInfo(node, version, json.loads(manifest.read_text("utf-8"))["version"])
+
+
+def extract(root: Path, files: list[str], timeout: float) -> Extraction:
+    """Extract symbols from ``files``, given as paths relative to ``root``."""
+    info = check_extractor(root)
+    command = [
+        info.node,
+        "--permission",
+        f"--allow-fs-read={root}",
+        f"--allow-fs-read={EXTRACTOR_DIR}",
+        str(EXTRACTOR_DIR / "main.cjs"),
+    ]
+    try:
+        process = subprocess.run(  # noqa: S603
+            command,
+            input=json.dumps({"root": str(root), "files": files}).encode(),
+            capture_output=True,
+            timeout=timeout,
+            env=_environment(),
+            cwd=EXTRACTOR_DIR,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise ExtractorError(f"The extractor exceeded {timeout:g} seconds.") from error
+    except OSError as error:
+        raise ExtractorError("The extractor could not be started.") from error
+    if process.returncode != 0:
+        detail = process.stderr.decode("utf-8", "replace").strip()[-2000:]
+        raise ExtractorError(f"The extractor failed (exit {process.returncode}).\n{detail}")
+    try:
+        return _validate(json.loads(process.stdout))
+    except (ValueError, KeyError, TypeError, ValidationError) as error:
+        raise ExtractorError(f"The extractor returned invalid data: {error}") from error
+
+
+def _validate(response: dict[str, Any]) -> Extraction:
+    """Add the file path that the extractor leaves implicit, then check every field."""
+    for file in response["files"]:
+        path = file["path"]
+        for item in (*file["symbols"], *file["imports"], *file["exports"]):
+            item["file"] = path
+            for reference in ("id", "parent_id", "symbol_id"):
+                if item.get(reference) is not None:
+                    item[reference] = f"{path}#{item[reference]}"
+    return Extraction.model_validate(response)
