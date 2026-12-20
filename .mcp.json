@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "change-blindspot": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "python", "-m", "change_blindspot", "mcp"]
+    }
+  }
+}

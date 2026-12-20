@@ -45,6 +45,9 @@ AMBIGUOUS_DIRECTORIES = frozenset({"build", "out"})
 SECRET_NAME = re.compile(
     r"^\.env($|[._-])|^(secret|secrets|credential|credentials)\.|\.(secret|secrets)\."
 )
+MAX_SUPPORTING_BYTES = 1_000_000
+SUPPORTING_NAME = re.compile(r"\.json$|\.d\.([^./]+\.)?[cm]?ts$")
+"""Files that are not analysed, but that the compiler may read."""
 DECLARATION_NAME = re.compile(r"\.d\.([^.]+\.)?[cm]?ts$")
 GENERATED_NAME = re.compile(
     r"\.min\.[cm]?js$|[.-]bundle\.[cm]?js$|\.(generated|gen)\.[cm]?[jt]sx?$"
@@ -66,6 +69,8 @@ class DiscoveredFile:
 class Discovery:
     files: list[DiscoveredFile] = field(default_factory=list[DiscoveredFile])
     skipped: list[SkippedPath] = field(default_factory=list[SkippedPath])
+    supporting: list[str] = field(default_factory=list[str])
+    """Other files, with the hash of those the compiler may read. Not part of the result."""
 
 
 def is_secret_name(name: str) -> bool:
@@ -97,6 +102,17 @@ def discover(tree: FileTree, config: ScanConfig) -> Discovery:
 
     def skip(path: str, reason: SkipReason) -> None:
         found.skipped.append(SkippedPath(path=path, reason=reason))
+
+    def support(path: str) -> None:
+        name = path.rpartition("/")[2].lower()
+        digest = ""
+        if SUPPORTING_NAME.search(name) and not is_secret_name(name):
+            try:
+                if tree.size(path) <= MAX_SUPPORTING_BYTES:
+                    digest = hashlib.sha256(tree.read(path).replace(b"\r\n", b"\n")).hexdigest()
+            except OSError:
+                digest = "unreadable"
+        found.supporting.append(f"{path} {digest}")
 
     def visit_file(path: str) -> None:
         name = path.rpartition("/")[2].lower()
@@ -145,8 +161,10 @@ def discover(tree: FileTree, config: ScanConfig) -> Discovery:
                 skip(path, SkipReason.SYMLINK)
                 continue
             is_directory = entry.is_directory
-            if not is_directory and PurePosixPath(entry.name.lower()).suffix not in LANGUAGES:
-                continue
+            if not is_directory:
+                support(path)
+                if PurePosixPath(entry.name.lower()).suffix not in LANGUAGES:
+                    continue
             candidate = path + "/" if is_directory else path
             excluded = entry.name in EXCLUDED_DIRECTORIES or (
                 entry.name in AMBIGUOUS_DIRECTORIES and not specs

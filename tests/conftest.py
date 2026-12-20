@@ -5,11 +5,20 @@ from pathlib import Path
 
 import pytest
 
+from change_blindspot.cache import cache
 from change_blindspot.engine import scan_repository
 from change_blindspot.models import ScanConfig, ScanResult
 
 FIXTURES = Path(__file__).parent / "fixtures"
 Write = Callable[[dict[str, str]], Path]
+
+
+@pytest.fixture(autouse=True)
+def private_store(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
+    """Never touch the real history of whoever runs the tests."""
+    monkeypatch.setenv("BLINDSPOT_DATA", str(tmp_path_factory.mktemp("data")))
+    yield
+    cache.store = None
 
 
 @pytest.fixture

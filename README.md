@@ -16,13 +16,13 @@ cannot resolve instead of guessing.
 | 3. Git changes and impact analysis | **Done** |
 | 4. Counterfactual simulation and risk | **Done** |
 | 5. AI explanations and test recommendations | **Done**, explanations not yet tried with the real API |
-| 6. MCP server for Claude Code | Not started |
+| 6. MCP server for Claude Code | **Done**, calls by Claude itself not yet observed |
 | 7. Dashboard and demonstration | Not started |
 
 Today the tool compares two versions symbol by symbol and explains what the change may affect, tests
 included. It also predicts what a change would break before you write it, scores the
-risk and recommends tests. Claude can explain the result, if you ask. There is no MCP server nor dashboard
-yet.
+risk and recommends tests. Claude can explain the result, if you ask. Claude Code can
+use all of it through MCP. There is no dashboard yet.
 
 ## Install
 
@@ -118,6 +118,40 @@ uv run python -m change_blindspot deps tests/fixtures/sample-shop computeTax
 
 It finds six dependents, up to the test three calls away. The expected symbols, imports and
 dependencies of the whole sample are in [tests/fixtures/expected](tests/fixtures/expected).
+
+## Use from Claude Code
+
+Install as above, then create `.mcp.json` at the root of the project you want to analyse, with the path of
+your copy of Change Blindspot:
+
+```json
+{
+  "mcpServers": {
+    "change-blindspot": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--project", "C:/path/to/change-blindspot", "python", "-m", "change_blindspot", "mcp"]
+    }
+  }
+}
+```
+
+Start a new Claude Code session in that project and approve the server when asked. Then ask, for example:
+"Before I make `rate` required in `computeTax`, what would break?" The `.mcp.json` of this repository lets you
+try it here, on `tests/fixtures/sample-shop`.
+
+| Tool | Answers |
+|---|---|
+| `scan_repository` | What is in this repository? |
+| `get_dependencies` | Who uses this symbol, and what does it use? |
+| `simulate_change` | What would stop compiling? |
+| `analyze_impact` | What can my changes affect? |
+| `recommend_tests` | Which tests should I run or write? |
+| `explain_risk` | Why this score, and what is unknown? |
+
+The tools only read. No API key is needed: Claude Code itself explains the results. To restrict the
+directories they may read, set `BLINDSPOT_ALLOWED_ROOTS` in an `env` entry, separated by `;` on Windows and `:`
+elsewhere.
 
 ## Develop
 

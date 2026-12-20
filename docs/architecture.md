@@ -27,7 +27,9 @@ ai/          explain(report) -> ExplanationResult, optional
   client/    Node.js   official Anthropic SDK
    |
    v
-cli.py       (later: MCP server and local HTTP API, on the same functions)
+cli.py, mcp_server/   (later: local HTTP API, on the same functions)
+
+cache.py, storage/   reused scans and past analyses, in ~/.change-blindspot
 ```
 
 `models.py` holds every data contract as an immutable Pydantic model that rejects unknown fields.
@@ -56,6 +58,16 @@ adds what the compiler cannot see: code that still compiles, but depends on what
 
 **Text supplied by the user is parsed before use.** A name, a type or a signature must be exactly that, so
 that an edit cannot insert other code.
+
+**Scans are reused when nothing that matters has changed.** The key covers sources, configuration, type
+declarations, file names, options, installed packages and the extractor itself. Files are read and hashed on
+every request, so a result is never older than the files. A second question about Hono takes about 5 seconds
+instead of 45, most of it spent starting the program: the MCP server, which stays open, also keeps graphs in
+memory.
+
+**MCP answers are short, and say what they leave out.** An agent pays for every token. Lists are cut at a
+limit, with the total and the number omitted. Unknown arguments are rejected, because a misspelt one would
+silently change the question.
 
 **Claude receives numbered facts and must cite them.** It sees neither source code nor the repository. Its
 answer follows a schema, where each statement is either supported by facts or labelled a hypothesis. The

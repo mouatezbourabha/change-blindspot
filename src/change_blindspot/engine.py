@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .analyzer import analyze, compare
 from .analyzer.impact import Version as AnalyzedVersion
+from .cache import cache, scan_key
 from .graph import DependencyGraph
 from .log import event
 from .models import (
@@ -43,11 +44,11 @@ from .scanner import (
     is_secret_name,
     resolve_repository,
 )
+from .scanner.discovery import MAX_SUPPORTING_BYTES, SUPPORTING_NAME
 from .simulator import simulate
 from .vcs import CommitTree, GitRepository
 
 CONFIGURATION = re.compile(r"(^|/)(package|[jt]sconfig[^/]*)\.json$")
-SUPPORTING = re.compile(r"\.json$|\.d\.([^./]+\.)?[cm]?ts$")
 
 
 @dataclass(frozen=True)
@@ -55,9 +56,6 @@ class Comparison:
     before: ScanResult
     after: ScanResult
     changes: ChangeSet
-
-
-MAX_CONFIGURATION_BYTES = 1_000_000
 
 
 def scan_repository(path: str | Path, config: ScanConfig | None = None) -> ScanResult:
@@ -119,7 +117,7 @@ def analyze_changes(
 ) -> ImpactReport:
     """Find what the difference between two versions may affect."""
     found = compare_versions(path, base, head, from_merge_base=from_merge_base, config=config)
-    head_graph, base_graph = DependencyGraph(found.after), DependencyGraph(found.before)
+    head_graph, base_graph = cache.graph(found.after), cache.graph(found.before)
     report = analyze(
         found.after.root,
         AnalyzedVersion(head_graph, found.after.fingerprint),
@@ -142,7 +140,7 @@ def analyze_symbols(
 ) -> ImpactReport:
     """Find what a change of these symbols or files may affect, whatever the change."""
     scan = scan_repository(path, config)
-    graph = DependencyGraph(scan)
+    graph = cache.graph(scan)
     report = analyze(
         scan.root,
         AnalyzedVersion(graph, scan.fingerprint),
@@ -164,7 +162,7 @@ def simulate_change(
     """Find what a change would break, without writing it or running any code."""
     config = config or ScanConfig()
     scan = scan_repository(path, config)
-    graph = DependencyGraph(scan)
+    graph = cache.graph(scan)
     report = simulate(scan, graph, scenario, limits or TraversalLimits(), config.timeout_seconds)
     return report.model_copy(update={"impact": _complete(report.impact, [graph], risk, report)})
 
@@ -198,7 +196,7 @@ def _changed_configuration(old: CommitTree, new: FileTree) -> list[str]:
 
 def _text(tree: FileTree, path: str) -> str | None:
     try:
-        if tree.size(path) > MAX_CONFIGURATION_BYTES:
+        if tree.size(path) > MAX_SUPPORTING_BYTES:
             return None
         return decode(tree.read(path)).replace("\r\n", "\n")
     except (OSError, KeyError):
@@ -214,8 +212,12 @@ def _overlay(tree: CommitTree, discovery: Discovery) -> Overlay:
         if "node_modules/" in path:
             continue
         needed = path in selected
-        if not needed and SUPPORTING.search(path) and not is_secret_name(path.rpartition("/")[2]):
-            needed = tree.size(path) <= MAX_CONFIGURATION_BYTES
+        if (
+            not needed
+            and SUPPORTING_NAME.search(path)
+            and not is_secret_name(path.rpartition("/")[2])
+        ):
+            needed = tree.size(path) <= MAX_SUPPORTING_BYTES
         if needed:
             texts[path] = decode(tree.read(path))
         else:
@@ -230,8 +232,22 @@ def decode(content: bytes) -> str:
     return content.decode("utf-8-sig", "replace")
 
 
+def open_graph(
+    path: str | Path, config: ScanConfig | None = None
+) -> tuple[ScanResult, DependencyGraph]:
+    scan = scan_repository(path, config)
+    return scan, cache.graph(scan)
+
+
 def _scan(
     root: Path, discovery: Discovery, config: ScanConfig, overlay: Overlay | None = None
+) -> ScanResult:
+    key = scan_key(root, discovery, config)
+    return cache.scan(key, lambda: _scan_now(root, discovery, config, overlay))
+
+
+def _scan_now(
+    root: Path, discovery: Discovery, config: ScanConfig, overlay: Overlay | None
 ) -> ScanResult:
     started = time.perf_counter()
     event(logging.INFO, "scan_started", root=str(root), from_git=overlay is not None)

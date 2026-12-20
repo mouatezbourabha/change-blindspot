@@ -2,7 +2,7 @@
 
 ## Not implemented yet
 
-MCP and the dashboard. See the status table in the README.
+The dashboard. See the status table in the README.
 
 ## Static analysis
 
@@ -49,6 +49,12 @@ MCP and the dashboard. See the status table in the README.
 - Verification covers references, not reasoning. Invented names written without quotation marks can pass.
 - Suggested cases are ideas derived from declarations. They do not know what the code is meant to do.
 
+## MCP
+
+- The protocol is tested with a real client and a real process. Claude Code 2.1.353 connects and lists the six
+  tools. A call decided by Claude itself has not been observed yet.
+- The first question about a large repository can take a minute, which may exceed the time limit of a client.
+
 ## Files
 
 - Vue, Svelte and Astro files are not read.
@@ -60,8 +66,9 @@ MCP and the dashboard. See the status table in the README.
 
 ## Speed
 
-Type checking dominates. Hono (428 files, 27 tsconfigs) takes tens of seconds, and every command scans
-again, once per version: there is no cache yet.
+Type checking dominates. Hono (428 files, 27 tsconfigs) takes tens of seconds, the first time. Later
+questions reuse the scan until a file changes; any change means a complete new scan. Simulations are never
+reused. A change inside an excluded directory, such as `dist`, is not noticed.
 
 ## Platform
 

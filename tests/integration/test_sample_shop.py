@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 
 from change_blindspot import cli
+from change_blindspot.cache import cache
 from change_blindspot.engine import scan_repository, simulate_change
 from change_blindspot.models import (
     Import,
@@ -93,6 +94,7 @@ def test_symbol_ids_are_unique_and_parents_exist(sample):
 
 
 def test_two_scans_of_the_same_content_are_identical(sample, tmp_path):
+    cache.clear()
     assert scan_repository(sample.root) == sample
     copy = shutil.copytree(sample.root, tmp_path / "copy")
     assert scan_repository(copy).fingerprint == sample.fingerprint

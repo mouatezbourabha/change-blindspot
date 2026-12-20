@@ -13,6 +13,7 @@ from pydantic import BaseModel, ValidationError
 
 from . import __version__, log
 from .ai import build_context, explain
+from .cache import cache
 from .engine import (
     analyze_changes,
     analyze_symbols,
@@ -21,7 +22,6 @@ from .engine import (
     simulate_change,
 )
 from .errors import BlindspotError
-from .graph import DependencyGraph
 from .models import (
     AIConfig,
     ChangeSet,
@@ -43,6 +43,7 @@ from .models import (
     TraversalLimits,
 )
 from .parser import check_extractor
+from .storage import Store, data_directory
 
 MAX_LISTED = 10
 
@@ -51,6 +52,9 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="blindspot", description="Software impact analysis.")
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("-v", "--verbose", action="store_true", help="log progress to stderr")
+    parser.add_argument(
+        "--no-store", action="store_true", help="keep nothing on disk: no history, no reuse"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     scan = commands.add_parser("scan", help="scan a repository (read-only)")
@@ -92,6 +96,7 @@ def _parser() -> argparse.ArgumentParser:
     _add_scan_options(cycles)
     cycles.add_argument("--types", action="store_true", help="count type-only imports")
 
+    commands.add_parser("mcp", help="start the MCP server on stdin and stdout")
     commands.add_parser("doctor", help="check the installation")
     return parser
 
@@ -202,7 +207,7 @@ def _evidence(d: Dependency) -> str:
 
 
 def _deps(args: argparse.Namespace) -> None:
-    graph = DependencyGraph(_run_scan(args))
+    graph = cache.graph(_run_scan(args))
     target = graph.resolve(args.symbol)
     limits = TraversalLimits(max_depth=args.depth)
     both = args.direction == "both"
@@ -321,6 +326,8 @@ def _show(
     report: ImpactReport | SimulationReport, lines: list[str], args: argparse.Namespace
 ) -> None:
     """Print a report, then its explanation if asked. Nothing is sent without ``--explain``."""
+    if cache.store:
+        cache.store.save(report)
     try:
         config = AIConfig(
             model=args.model,
@@ -477,7 +484,7 @@ def _impact_lines(report: ImpactReport) -> list[str]:
 
 
 def _cycles(args: argparse.Namespace) -> None:
-    found = DependencyGraph(_run_scan(args)).cycles(include_type_only=args.types)
+    found = cache.graph(_run_scan(args)).cycles(include_type_only=args.types)
     print(f"Import cycles ({len(found)})")
     for cycle in found:
         print(f"\n  {len(cycle.files)} files")
@@ -499,6 +506,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     log.configure(logging.INFO if args.verbose else logging.WARNING)
     try:
+        if args.command != "doctor" and not args.no_store:
+            cache.store = Store(data_directory())
         match args.command:
             case "scan":
                 _scan(args)
@@ -510,6 +519,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 _impact(args)
             case "simulate":
                 _simulate(args)
+            case "mcp":
+                from .mcp_server.server import run  # Slow to load, and needed here only.
+
+                run()
             case "cycles":
                 _cycles(args)
             case _:

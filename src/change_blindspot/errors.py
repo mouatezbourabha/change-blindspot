@@ -25,6 +25,14 @@ class SimulationError(BlindspotError):
     """The hypothetical change makes no sense for this symbol."""
 
 
+class StorageError(BlindspotError):
+    """The history file cannot be read or written."""
+
+
+class AnalysisNotFoundError(BlindspotError):
+    """No stored analysis has this identifier."""
+
+
 class SymbolNotFoundError(BlindspotError):
     """No symbol or file matches the query."""
 

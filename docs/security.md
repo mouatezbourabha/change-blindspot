@@ -15,6 +15,21 @@ Nothing leaves the machine unless you use `--explain`. Without it, the tool make
 | Hostile environment | `NODE_OPTIONS` and other variables are not passed on |
 | Scanning too much | Drive roots and the home directory are refused; file count, file size and time are limited |
 
+## The MCP server
+
+It communicates over STDIO only, and opens no port. Its six tools read; none of them writes to a repository,
+runs its code or calls the Claude API. What a tool returns is read by Claude Code, and therefore sent to
+Anthropic like the rest of your conversation: names, paths and signatures, but no source code.
+
+Claude chooses the path to analyse. `BLINDSPOT_ALLOWED_ROOTS` limits it to some directories.
+
+## What is stored
+
+`~/.change-blindspot/history.sqlite3` holds the last 200 analyses and 12 scans: names, paths, signatures and
+compiler messages, without source code and without encryption. `BLINDSPOT_DATA` chooses another directory.
+`--no-store` keeps nothing, and cannot be used with the MCP server, which needs it to find an analysis again.
+Delete the directory to erase everything.
+
 ## What `--explain` sends
 
 One request to the Claude API, with the facts that `--show-context` prints and fixed instructions.
@@ -40,5 +55,5 @@ Names, types, locations, import specifiers and file hashes, but no source code. 
 types are widened, so a function returning a constant string is reported as `string`. Declared types
 are copied as written and may contain literals. `root` is an absolute path and can reveal a user name.
 
-`BLINDSPOT_NODE` and `BLINDSPOT_GIT` select other binaries. `--json FILE` writes where you ask, and is the only
-write the tool performs.
+`BLINDSPOT_NODE` and `BLINDSPOT_GIT` select other binaries. `--json FILE` writes where you ask. With the
+history, it is the only write the tool performs.

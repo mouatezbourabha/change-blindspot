@@ -676,3 +676,8 @@ class ExplanationResult(Model):
     model: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
+
+
+class StoredAnalysis(Model):
+    created_at: str
+    report: ImpactReport | SimulationReport
