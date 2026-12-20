@@ -36,6 +36,7 @@ packages = ["src/change_blindspot"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+norecursedirs = ["fixtures", "node_modules", ".*"]
 addopts = "-q --strict-markers"
 
 [tool.ruff]
