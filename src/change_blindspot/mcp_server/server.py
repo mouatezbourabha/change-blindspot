@@ -166,7 +166,8 @@ def simulate_change(
     new_signature: Annotated[
         str | None,
         Field(
-            description="For signature: '(id: string, count?: number): Order', or in Python '(id: str, count: int = 0) -> Order'."
+            description="For signature: '(id: string, count?: number): Order', or in Python "
+            "'(id: str, count: int = 0) -> Order'."
         ),
     ] = None,
     new_return_type: Annotated[
