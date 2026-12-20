@@ -18,6 +18,8 @@ graph/       DependencyGraph(scan): lookup, traversal, paths, cycles
    |
    v
 analyzer/    compare(before, after) -> ChangeSet, analyze(...) -> ImpactReport
+simulator/   simulate(scan, graph, scenario) -> SimulationReport
+risk/        assess(impact, graphs, config) -> RiskReport
    |
    v
 cli.py       (later: MCP server and local HTTP API, on the same functions)
@@ -40,7 +42,15 @@ truncated answer says so.
 
 **A commit is scanned in memory.** Its files are read from the object database and passed to the
 extractor as an overlay over the repository. Nothing is checked out or written, and packages come from
-the installed `node_modules`. The same mechanism will serve hypothetical changes in milestone 4.
+the installed `node_modules`.
+
+**A simulation asks the compiler, not only the graph.** The change is turned into text edits of one file,
+held in memory. The repository is type-checked with and without them, and only the new errors are kept.
+Errors that already exist, or that come from packages that are not installed, cancel out. The graph then
+adds what the compiler cannot see: code that still compiles, but depends on what changed.
+
+**Text supplied by the user is parsed before use.** A name, a type or a signature must be exactly that, so
+that an edit cannot insert other code.
 
 **Changes are compared as symbols, not lines.** Each symbol has a fingerprint of its tokens, without
 comments, layout or nested symbols. Moving or reformatting code is therefore not a change, and a changed

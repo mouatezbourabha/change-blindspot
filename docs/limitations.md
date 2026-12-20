@@ -2,7 +2,7 @@
 
 ## Not implemented yet
 
-Hypothetical changes, risk, AI, MCP and the dashboard. See the status table in the README.
+AI, MCP and the dashboard. See the status table in the README.
 
 ## Static analysis
 
@@ -32,6 +32,15 @@ Hypothetical changes, risk, AI, MCP and the dashboard. See the status table in t
   effects are not analysed. New ones are noticed between commits, not in the working tree.
 - Both versions are read with the packages installed now.
 - Reordering statements counts as a change of code, and so does a trailing comma.
+
+## Simulation and risk
+
+- A type check says nothing about behaviour: a change that compiles can still break a program.
+- JavaScript without annotations accepts most calls. Errors there are few, and their absence means little.
+- Overloaded functions cannot change signature, and variables destructured together cannot be deleted.
+- One change at a time, in the working tree only.
+- The risk score is not calibrated on real defects. Compare scores within a repository, not across them.
+- Test coverage is static: it tells whether a test can reach a symbol, not whether it checks it.
 
 ## Files
 

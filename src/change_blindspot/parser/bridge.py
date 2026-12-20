@@ -16,7 +16,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from ..errors import ExtractorError
+from ..errors import ExtractorError, SimulationError
 from ..executables import find_executable
 from ..models import (
     Dependency,
@@ -61,6 +61,20 @@ class Extraction(Model):
     typescript: str
     files: tuple[ExtractedFile, ...]
     warnings: tuple[ScanWarning, ...]
+
+
+class TypeErrorFound(Model):
+    file: str
+    line: int
+    code: int
+    message: str
+
+
+class TypeCheck(Model):
+    errors: tuple[TypeErrorFound, ...]
+    baseline_errors: int
+    files_checked: int
+    valid_syntax: bool
 
 
 @dataclass(frozen=True)
@@ -119,6 +133,37 @@ def extract(
     request: dict[str, Any] = {"root": str(root), "files": files}
     if overlay:
         request["overlay"] = {"texts": overlay.texts, "others": overlay.others}
+    response = _run(root, request, timeout)
+    try:
+        return _validate(response)
+    except (ValueError, KeyError, TypeError, ValidationError) as error:
+        raise ExtractorError(f"The extractor returned invalid data: {error}") from error
+
+
+def type_check_change(
+    root: Path,
+    files: list[str],
+    file: str,
+    check: list[str],
+    change: dict[str, Any],
+    timeout: float,
+) -> TypeCheck:
+    """Apply a change to ``file`` in memory and return the errors it adds in ``check``."""
+    request = {
+        "root": str(root),
+        "files": files,
+        "simulation": {"file": file, "check": check, "change": change},
+    }
+    response = _run(root, request, timeout)
+    if "unsupported" in response:
+        raise SimulationError(str(response["unsupported"]))
+    try:
+        return TypeCheck.model_validate(response)
+    except ValidationError as error:
+        raise ExtractorError(f"The extractor returned invalid data: {error}") from error
+
+
+def _run(root: Path, request: dict[str, Any], timeout: float) -> dict[str, Any]:
     info = check_extractor(root)
     command = [
         info.node,
@@ -144,8 +189,8 @@ def extract(
         detail = process.stderr.decode("utf-8", "replace").strip()[-2000:]
         raise ExtractorError(f"The extractor failed (exit {process.returncode}).\n{detail}")
     try:
-        return _validate(json.loads(process.stdout))
-    except (ValueError, KeyError, TypeError, ValidationError) as error:
+        return json.loads(process.stdout)
+    except ValueError as error:
         raise ExtractorError(f"The extractor returned invalid data: {error}") from error
 
 

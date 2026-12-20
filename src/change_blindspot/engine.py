@@ -19,17 +19,22 @@ from .graph import DependencyGraph
 from .log import event
 from .models import (
     ChangeSet,
+    CompileError,
     ImpactReport,
+    RiskConfig,
     ScanConfig,
     ScanResult,
     ScanStats,
     ScanWarning,
+    Scenario,
+    SimulationReport,
     SourceFile,
     SymbolKind,
     TraversalLimits,
     Version,
 )
 from .parser import Overlay, extract
+from .risk import assess
 from .scanner import (
     Discovery,
     FileTree,
@@ -38,6 +43,7 @@ from .scanner import (
     is_secret_name,
     resolve_repository,
 )
+from .simulator import simulate
 from .vcs import CommitTree, GitRepository
 
 CONFIGURATION = re.compile(r"(^|/)(package|[jt]sconfig[^/]*)\.json$")
@@ -109,18 +115,21 @@ def analyze_changes(
     from_merge_base: bool = False,
     config: ScanConfig | None = None,
     limits: TraversalLimits | None = None,
+    risk: RiskConfig | None = None,
 ) -> ImpactReport:
     """Find what the difference between two versions may affect."""
     found = compare_versions(path, base, head, from_merge_base=from_merge_base, config=config)
-    return analyze(
+    head_graph, base_graph = DependencyGraph(found.after), DependencyGraph(found.before)
+    report = analyze(
         found.after.root,
-        AnalyzedVersion(DependencyGraph(found.after), found.after.fingerprint),
+        AnalyzedVersion(head_graph, found.after.fingerprint),
         [],
         limits or TraversalLimits(),
         changes=found.changes,
-        base=AnalyzedVersion(DependencyGraph(found.before), found.before.fingerprint),
+        base=AnalyzedVersion(base_graph, found.before.fingerprint),
         warnings=found.after.warnings,
     )
+    return _with_risk(report, [head_graph, base_graph], risk)
 
 
 def analyze_symbols(
@@ -129,17 +138,46 @@ def analyze_symbols(
     *,
     config: ScanConfig | None = None,
     limits: TraversalLimits | None = None,
+    risk: RiskConfig | None = None,
 ) -> ImpactReport:
     """Find what a change of these symbols or files may affect, whatever the change."""
     scan = scan_repository(path, config)
     graph = DependencyGraph(scan)
-    return analyze(
+    report = analyze(
         scan.root,
         AnalyzedVersion(graph, scan.fingerprint),
         [graph.resolve(s) for s in symbols],
         limits or TraversalLimits(),
         warnings=scan.warnings,
     )
+    return _with_risk(report, [graph], risk)
+
+
+def simulate_change(
+    path: str | Path,
+    scenario: Scenario,
+    *,
+    config: ScanConfig | None = None,
+    limits: TraversalLimits | None = None,
+    risk: RiskConfig | None = None,
+) -> SimulationReport:
+    """Find what a change would break, without writing it or running any code."""
+    config = config or ScanConfig()
+    scan = scan_repository(path, config)
+    graph = DependencyGraph(scan)
+    report = simulate(scan, graph, scenario, limits or TraversalLimits(), config.timeout_seconds)
+    impact = _with_risk(report.impact, [graph], risk, report.errors)
+    return report.model_copy(update={"impact": impact})
+
+
+def _with_risk(
+    report: ImpactReport,
+    graphs: list[DependencyGraph],
+    config: RiskConfig | None,
+    errors: tuple[CompileError, ...] | None = None,
+) -> ImpactReport:
+    assessment = assess(report, graphs, config or RiskConfig(), errors)
+    return report.model_copy(update={"risk": assessment})
 
 
 def _changed_configuration(old: CommitTree, new: FileTree) -> list[str]:

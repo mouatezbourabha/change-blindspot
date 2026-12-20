@@ -66,9 +66,14 @@ def analyze(
     *,
     changes: ChangeSet | None = None,
     base: Version | None = None,
+    with_members: bool = True,
     warnings: tuple[ScanWarning, ...] = (),
 ) -> ImpactReport:
-    """Analyse ``targets``, identifiers of ``head``, or every symbol of ``changes``."""
+    """Analyse ``targets``, identifiers of ``head``, or every symbol of ``changes``.
+
+    ``with_members`` includes the uses of the members of a target. Changes list members apart.
+    """
+    with_members = with_members and changes is None
     graph = head.graph
     starts: list[tuple[DependencyGraph, str]] = [(graph, t) for t in targets]
     if changes and base:
@@ -78,7 +83,7 @@ def analyze(
     found: dict[str, _Found] = {}
     truncated = False
     for origin_graph, target in starts:
-        traversal = origin_graph.traverse(target, limits=limits, with_members=changes is None)
+        traversal = origin_graph.traverse(target, limits=limits, with_members=with_members)
         truncated |= traversal.truncated
         from_base = origin_graph is not graph
         for r in traversal.reached:
@@ -102,7 +107,7 @@ def analyze(
             ),
         )
     return ImpactReport(
-        analysis_id=_identifier(head, base, target_ids, limits, changes is None),
+        analysis_id=_identifier(head, base, target_ids, limits, with_members),
         root=root,
         changes=changes,
         targets=target_ids,

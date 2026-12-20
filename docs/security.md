@@ -9,6 +9,7 @@ Nothing leaves the machine: the tool makes no network request.
 | Programs configured in Git | Diff drivers, filters, hooks and monitors can run commands. Only `rev-parse`, `merge-base`, `ls-tree` and `cat-file` are used, which run none of them |
 | Fetching from a remote | Lazy fetching of missing objects is disabled |
 | Reading outside the repository | Links are not followed, real paths are checked, and Node.js may read only the repository and the extractor |
+| Code inserted through a simulation | Names, types and signatures are parsed and must be nothing else. The result is type-checked in memory, never run |
 | Reading secrets | `.env*`, `secrets.*`, `credentials.*` and `*.secret.*` are never opened, even when imported |
 | Planted binaries | A `node` or `git` executable found inside the repository is refused |
 | Hostile environment | `NODE_OPTIONS` and other variables are not passed on |

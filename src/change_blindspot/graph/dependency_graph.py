@@ -47,11 +47,13 @@ class DependencyGraph:
         self._graph: Any = nx.MultiDiGraph()
         self._children: dict[str, list[str]] = defaultdict(list)
         self._unresolved: dict[str, list[UnresolvedCall]] = defaultdict(list)
+        self._in_file: dict[str, list[Symbol]] = defaultdict(list)
         self._sorted: dict[tuple[str, bool], list[Dependency]] = {}
 
         self._graph.add_nodes_from(self.files)
         self._graph.add_nodes_from(self.symbols)
         for symbol in scan.symbols:
+            self._in_file[symbol.file].append(symbol)
             parent = symbol.parent_id or symbol.file
             self._children[parent].append(symbol.id)
             self._add(
@@ -147,6 +149,23 @@ class DependencyGraph:
 
     def file_of(self, node: str) -> str:
         return self.symbols[node].file if node in self.symbols else node
+
+    def symbol_at(self, file: str, line: int) -> str | None:
+        """The innermost symbol around a line."""
+        around = [s for s in self._in_file.get(file, ()) if s.start_line <= line <= s.end_line]
+        smallest = min(around, key=lambda s: (s.end_line - s.start_line, -len(s.id)), default=None)
+        return smallest.id if smallest else None
+
+    def importers(self, file: str) -> list[str]:
+        """Files that import ``file``, directly or not, nearest first."""
+        found: dict[str, None] = {file: None}
+        queue = deque([file])
+        while queue:
+            for d in self._edges_into(queue.popleft()):
+                if d.relation is Relation.IMPORTS and d.source not in found:
+                    found[d.source] = None
+                    queue.append(d.source)
+        return list(found)[1:]
 
     def uses_of(self, node: str) -> list[Dependency]:
         """Direct uses, strongest first."""

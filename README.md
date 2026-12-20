@@ -14,13 +14,14 @@ cannot resolve instead of guessing.
 | 1. Scanner and symbols | **Done** |
 | 2. Dependencies and graph | **Done** |
 | 3. Git changes and impact analysis | **Done** |
-| 4. Counterfactual simulation and risk | Not started |
+| 4. Counterfactual simulation and risk | **Done** |
 | 5. AI explanations and test recommendations | Not started |
 | 6. MCP server for Claude Code | Not started |
 | 7. Dashboard and demonstration | Not started |
 
 Today the tool compares two versions symbol by symbol and explains what the change may affect, tests
-included. It does not yet simulate hypothetical changes or score risks.
+included. It also predicts what a change would break before you write it, and scores the risk. It does
+not yet talk to Claude, nor have a dashboard.
 
 ## Install
 
@@ -35,12 +36,28 @@ uv run python -m change_blindspot doctor
 ## Use
 
 ```
+uv run python -m change_blindspot simulate PATH SYMBOL --rename NAME
 uv run python -m change_blindspot impact PATH
 uv run python -m change_blindspot diff PATH
 uv run python -m change_blindspot scan PATH
 uv run python -m change_blindspot deps PATH SYMBOL
 uv run python -m change_blindspot cycles PATH
 ```
+
+`simulate` applies a change in memory and lists the code that would no longer compile, then everything
+that depends on the target. Your files are not touched.
+
+| Change | Example |
+|---|---|
+| Delete | `simulate PATH Order.markPaid --delete` |
+| Rename | `simulate PATH computeTax --rename taxFor` |
+| Signature | `simulate PATH computeTax --signature "(amount: number, rate: number)"` |
+| Return type | `simulate PATH Repository.save --return-type "Promise<void>"` |
+| Remove an import | `simulate PATH src/pricing/total.ts --remove-import ./tax` |
+
+`simulate` and `impact` give a risk score from 0 to 100 with its reasons. It is a heuristic that helps
+decide what to look at first, not the probability of a bug. `--critical PATTERN` marks modules where a
+defect is costly.
 
 `impact` starts from your uncommitted changes. It lists the symbols that changed, what depends on them,
 the tests to run, and unchanged code that still uses something you removed. `diff` stops at the symbols
@@ -86,10 +103,11 @@ npx pyright@1
 uv run python scripts/crosscheck.py PATH
 node scripts/crosscheck-references.cjs scan.json
 uv run python scripts/crosscheck_changes.py PATH
+uv run python scripts/crosscheck_simulation.py PATH TSCONFIG
 ```
 
-The last three commands check the engine on any repository: declarations against Tree-sitter,
-references against the "find all references" feature of TypeScript, and changes against `git diff`.
+The last four commands check the engine on any repository: declarations against Tree-sitter,
+references against the "find all references" feature of TypeScript, changes against `git diff`, and simulations against `tsc` on an edited copy.
 
 ## Read more
 

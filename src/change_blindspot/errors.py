@@ -21,6 +21,10 @@ class GitHistoryError(BlindspotError):
     """The directory is not a Git repository, or a version does not exist."""
 
 
+class SimulationError(BlindspotError):
+    """The hypothetical change makes no sense for this symbol."""
+
+
 class SymbolNotFoundError(BlindspotError):
     """No symbol or file matches the query."""
 

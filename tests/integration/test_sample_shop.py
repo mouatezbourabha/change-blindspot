@@ -4,8 +4,17 @@ from __future__ import annotations
 
 import shutil
 
-from change_blindspot.engine import scan_repository
-from change_blindspot.models import Import, Parameter, Symbol, SymbolKind, TypeSource
+from change_blindspot import cli
+from change_blindspot.engine import scan_repository, simulate_change
+from change_blindspot.models import (
+    Import,
+    Parameter,
+    Scenario,
+    ScenarioKind,
+    Symbol,
+    SymbolKind,
+    TypeSource,
+)
 
 CALLABLE = {
     SymbolKind.FUNCTION,
@@ -92,3 +101,29 @@ def test_two_scans_of_the_same_content_are_identical(sample, tmp_path):
 def test_absolute_paths_stay_out_of_the_results(sample):
     text = sample.model_copy(update={"root": ""}).model_dump_json()
     assert "change-blindspot" not in text
+
+
+def test_a_return_type_change_that_the_compiler_does_not_fully_catch(sample):
+    """``save`` becomes asynchronous: its implementation is rejected, its caller is not."""
+    scenario = Scenario(
+        kind=ScenarioKind.RETURN_TYPE, target="Repository.save", return_type="Promise<void>"
+    )
+    report = simulate_change(sample.root, scenario)
+    assert [(e.symbol, e.line, e.code) for e in report.errors] == [
+        ("src/repositories/memory.ts#MemoryRepository.save", 7, 2416),
+        ("tests/checkout.test.ts#test:marks the order as paid", 9, 2345),
+    ]
+    (missed,) = report.unflagged_uses
+    assert (missed.source, missed.lines) == (
+        "src/services/checkout.ts#CheckoutService.checkout",
+        (17,),
+    )
+
+
+def test_simulate_command(sample, capsys):
+    assert cli.main(["simulate", sample.root, "computeTax", "--rename", "taxFor"]) == 0
+    shown = capsys.readouterr().out
+    assert "src/pricing/total.ts:3" in shown
+    assert "heuristic, not a probability" in shown
+    assert cli.main(["simulate", sample.root, "computeTax", "--rename", "not valid"]) == 1
+    assert "not a valid name" in capsys.readouterr().err

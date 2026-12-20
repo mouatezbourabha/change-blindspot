@@ -68,6 +68,44 @@ outside symbols is followed to the files that import it.
 
 *Affected* means that a chain of dependencies exists. It does not mean that something will break.
 
+## Simulation
+
+| Result | Meaning |
+|---|---|
+| `errors` | TypeScript errors that exist only with the change, at their line in the current file |
+| `in_target` | The error is inside the changed symbol, whose body you would adapt anyway |
+| `unflagged_uses` | Direct uses where the compiler finds no error: compatible, or beyond its reach |
+| `orphaned` | After a deletion, symbols that nothing else in the repository uses |
+
+Only the declaration changes, not its uses: a rename shows what would have to follow. Uses inside the
+symbol itself, such as recursion, are renamed with it. JavaScript files are checked too. Files that import
+the target, directly or not, are checked, up to 500. Errors about unused code are ignored.
+
+One error can cause others. Removing a type that many others build on can produce hundreds of errors, most
+of which disappear when the first ones are fixed.
+
+## Risk score
+
+The score is the sum of the points below, scaled to 100 over the factors that could be evaluated. It is
+a **heuristic to prioritise attention**. The weights come from judgement, not from data about defects, and
+have not been calibrated.
+
+| Factor | Maximum | Share of the maximum |
+|---|---|---|
+| `compatibility` | 25 | Simulation: 0, or 0.5 + 0.5 s(errors, 5). Git: the same with broken uses, or 0.4 + 0.2 s(incompatible declarations, 3) |
+| `direct_consumers` | 15 | s(symbols outside tests that depend directly, 5) |
+| `missing_tests` | 15 | Mean over targets: 0 if a test reaches it, 0.5 if only potentially, 1 if none does |
+| `reach` | 10 | s(files affected outside tests, 10) |
+| `public_api` | 10 | 1 if re-exported by another file, 0.4 if exported |
+| `uncertainty` | 10 | s(direct potential uses + unresolved calls with the same name, 5) |
+| `critical_modules` | 5 | 1 if changed, 0.6 if affected. Left out when none is configured |
+| `modules` | 5 | s(directories affected - 1, 3) |
+| `depth` | 5 | s(length of the longest chain, 5) |
+
+`s(n, h) = n / (n + h)`: 0 for nothing, one half at `h`, never 1. `missing_tests` is left out for types,
+which cannot be tested. Categories start at 25 (moderate), 50 (high) and 75 (critical). `RiskConfig` changes
+every weight and threshold. Each factor comes with its evidence, and the report lists what it does not know.
+
 ## Import status
 
 | Status | Meaning |
@@ -125,6 +163,18 @@ The other eight are not errors of the engine: the script uses a single tsconfig,
 
 Most lines in zustand are in files that are not source code, which the check ignores. It verifies what
 changed, not the impact, which relies on the graph and on tests with known answers.
+
+6. Simulations are compared with reality: a copy of the repository is edited with plain text operations,
+   and compiled by `tsc`. The places and codes of the new errors must be the same.
+
+| Repository | Deletions and renames | Real errors | Missed | Predicted in vain |
+|---|---|---|---|---|
+| zustand | 24 | 2228 | 0 | 0 |
+| hono (`tsconfig.build.json`) | 12 | 24 | 0 | 0 |
+
+Symbols were drawn at random among exported functions, classes and types. The other three changes are
+covered by tests with known answers. Both sides use the same compiler, so this verifies the edits, the
+choice of files and the positions, not TypeScript itself.
 
 About check 4: both tools rely on the TypeScript type checker, so this is not a fully independent proof. Members of
 classes are covered by the tests only.

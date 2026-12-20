@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 class Model(BaseModel):
@@ -418,6 +418,50 @@ class BrokenUse(Model):
     """In the old version."""
 
 
+class RiskCategory(StrEnum):
+    LOW = "low"
+    MODERATE = "moderate"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class RiskFactor(Model):
+    name: str
+    points: float
+    maximum: float
+    summary: str
+    evidence: tuple[str, ...] = ()
+
+
+class RiskReport(Model):
+    score: int = Field(ge=0, le=100)
+    """A heuristic to decide what to look at first. Not the probability of a bug."""
+    category: RiskCategory
+    factors: tuple[RiskFactor, ...]
+    """Largest contribution first."""
+    missing_information: tuple[str, ...]
+    recommendations: tuple[str, ...]
+
+
+class RiskConfig(Model):
+    """Maximum points of each factor, and where categories start."""
+
+    compatibility: float = Field(default=25, ge=0)
+    direct_consumers: float = Field(default=15, ge=0)
+    missing_tests: float = Field(default=15, ge=0)
+    reach: float = Field(default=10, ge=0)
+    public_api: float = Field(default=10, ge=0)
+    uncertainty: float = Field(default=10, ge=0)
+    critical_modules: float = Field(default=5, ge=0)
+    modules: float = Field(default=5, ge=0)
+    depth: float = Field(default=5, ge=0)
+    critical_paths: tuple[str, ...] = ()
+    """Gitignore-style patterns of modules where a defect is costly."""
+    moderate_from: int = 25
+    high_from: int = 50
+    critical_from: int = 75
+
+
 class ImpactStats(Model):
     targets: int
     direct: int
@@ -428,6 +472,54 @@ class ImpactStats(Model):
     files: int
     tests: int
     max_depth: int
+
+
+class ScenarioKind(StrEnum):
+    DELETE = "delete"
+    RENAME = "rename"
+    SIGNATURE = "signature"
+    RETURN_TYPE = "return_type"
+    REMOVE_IMPORT = "remove_import"
+
+
+class Scenario(Model):
+    kind: ScenarioKind
+    target: str
+    """A symbol, or a file for ``remove_import``."""
+    new_name: str | None = None
+    signature: str | None = None
+    """Such as ``(amount: number, rate: number): number``. The return type is optional."""
+    return_type: str | None = None
+    specifier: str | None = None
+    """The module to stop importing, as written in the file."""
+
+    @model_validator(mode="after")
+    def _has_its_argument(self) -> Scenario:
+        needed = {
+            ScenarioKind.RENAME: "new_name",
+            ScenarioKind.SIGNATURE: "signature",
+            ScenarioKind.RETURN_TYPE: "return_type",
+            ScenarioKind.REMOVE_IMPORT: "specifier",
+        }.get(self.kind)
+        for name in ("new_name", "signature", "return_type", "specifier"):
+            if (getattr(self, name) is not None) != (name == needed):
+                expected = f"needs {needed} and nothing else" if needed else "takes no argument"
+                raise ValueError(f"{self.kind} {expected}")
+        return self
+
+
+class CompileError(Model):
+    """An error that TypeScript reports with the change and not without it."""
+
+    file: str
+    line: int
+    """In the current file."""
+    code: int
+    message: str
+    symbol: str | None
+    """The innermost symbol around the error."""
+    in_target: bool
+    """Inside the changed symbol, whose body would be adapted anyway."""
 
 
 class ImpactReport(Model):
@@ -447,3 +539,24 @@ class ImpactReport(Model):
     limits: TraversalLimits
     truncated: bool
     warnings: tuple[ScanWarning, ...]
+    risk: RiskReport | None = None
+
+
+class SimulationReport(Model):
+    """Consequences of a change that was never written, nor executed."""
+
+    analysis_id: str
+    scenario: Scenario
+    target: str
+    errors: tuple[CompileError, ...]
+    unflagged_uses: tuple[Dependency, ...]
+    """Direct uses where the compiler finds no error: compatible, or beyond its reach."""
+    orphaned: tuple[str, ...]
+    """After a deletion, symbols that nothing uses any more."""
+    impact: ImpactReport
+    files_checked: int
+    truncated: bool
+    """True when some files that may be concerned were not type-checked."""
+    baseline_errors: int
+    """Errors that exist without the change. Packages that are not installed cause many."""
+    limitations: tuple[str, ...]

@@ -1,5 +1,6 @@
 "use strict";
-// Protocol: one JSON request on stdin ({ root, files }), one JSON response on stdout.
+// Protocol: one JSON request on stdin, one JSON response on stdout. The request holds { root, files }
+// and, optionally, an overlay (a version to read instead of the disk) or a simulation.
 const fs = require("node:fs");
 const ts = require("typescript");
 const { createRepository } = require("./host.cjs");
@@ -9,6 +10,7 @@ const {
   declarationKey, extractReferences, linkReferences,
 } = require("./references.cjs");
 const { hashSymbols } = require("./hashes.cjs");
+const { simulate } = require("./simulate.cjs");
 const { extractSymbols } = require("./symbols.cjs");
 
 function main() {
@@ -20,7 +22,9 @@ function main() {
   const warnings = [];
   const warn = (code, message) => warnings.push({ code, message });
 
-  for (const group of groupByProject(repo, request.files, warn)) {
+  const groups = groupByProject(repo, request.files, warn);
+  if (request.simulation) return simulate(repo, groups, request.simulation);
+  for (const group of groups) {
     const host = repo.compilerHost(group.options);
     const rootNames = [...group.files.map(repo.absolute), ...group.ambient];
     const program = ts.createProgram(rootNames, group.options, host);

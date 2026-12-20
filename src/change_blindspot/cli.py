@@ -12,16 +12,28 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from . import __version__, log
-from .engine import analyze_changes, analyze_symbols, compare_versions, scan_repository
+from .engine import (
+    analyze_changes,
+    analyze_symbols,
+    compare_versions,
+    scan_repository,
+    simulate_change,
+)
 from .errors import BlindspotError
 from .graph import DependencyGraph
 from .models import (
     ChangeSet,
+    CompileError,
     Dependency,
     Direction,
     ImpactReport,
+    RiskConfig,
+    RiskReport,
     ScanConfig,
     ScanResult,
+    Scenario,
+    ScenarioKind,
+    SimulationReport,
     SymbolChange,
     TraversalLimits,
 )
@@ -50,6 +62,7 @@ def _parser() -> argparse.ArgumentParser:
     diff = commands.add_parser("diff", help="list the symbols that changed")
     _add_scan_options(diff)
     _add_version_options(diff)
+    diff.add_argument("--json", metavar="FILE", help="write the full result ('-' for stdout)")
 
     impact = commands.add_parser("impact", help="find what a change may affect")
     _add_scan_options(impact)
@@ -57,7 +70,18 @@ def _parser() -> argparse.ArgumentParser:
         "symbols", nargs="*", metavar="SYMBOL", help="analyse these instead of Git changes"
     )
     _add_version_options(impact)
-    impact.add_argument("--depth", type=_positive, default=TraversalLimits().max_depth)
+    _add_analysis_options(impact)
+
+    simulation = commands.add_parser("simulate", help="find what a change would break")
+    _add_scan_options(simulation)
+    simulation.add_argument("target", help="symbol, or file for --remove-import")
+    change = simulation.add_mutually_exclusive_group(required=True)
+    change.add_argument("--delete", action="store_true")
+    change.add_argument("--rename", metavar="NAME")
+    change.add_argument("--signature", metavar="SIG", help="such as '(a: string, b?: number)'")
+    change.add_argument("--return-type", metavar="TYPE")
+    change.add_argument("--remove-import", metavar="MODULE", help="as written in the file")
+    _add_analysis_options(simulation)
 
     cycles = commands.add_parser("cycles", help="list files that import each other")
     _add_scan_options(cycles)
@@ -79,7 +103,18 @@ def _add_version_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--merge-base", action="store_true", help="start where the two versions diverged"
     )
+
+
+def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--json", metavar="FILE", help="write the full result ('-' for stdout)")
+    parser.add_argument("--depth", type=_positive, default=TraversalLimits().max_depth)
+    parser.add_argument(
+        "--critical",
+        action="append",
+        default=[],
+        metavar="PATTERN",
+        help="modules where a defect is costly; repeatable",
+    )
 
 
 def _positive(text: str) -> int:
@@ -222,7 +257,9 @@ def _impact(args: argparse.Namespace) -> None:
     if args.symbols:
         if args.base or args.head or args.merge_base:
             raise BlindspotError("Give either symbols or versions, not both.")
-        report = analyze_symbols(args.path, args.symbols, config=_config(args), limits=limits)
+        report = analyze_symbols(
+            args.path, args.symbols, config=_config(args), limits=limits, risk=_risk(args)
+        )
     else:
         report = analyze_changes(
             args.path,
@@ -231,9 +268,87 @@ def _impact(args: argparse.Namespace) -> None:
             from_merge_base=args.merge_base,
             config=_config(args),
             limits=limits,
+            risk=_risk(args),
         )
     if not _write_json(report, args.json):
         print("\n".join(_impact_lines(report)))
+
+
+def _risk(args: argparse.Namespace) -> RiskConfig:
+    return RiskConfig(critical_paths=tuple(args.critical))
+
+
+def _scenario(args: argparse.Namespace) -> Scenario:
+    if args.delete:
+        return Scenario(kind=ScenarioKind.DELETE, target=args.target)
+    if args.rename is not None:
+        return Scenario(kind=ScenarioKind.RENAME, target=args.target, new_name=args.rename)
+    if args.signature is not None:
+        return Scenario(kind=ScenarioKind.SIGNATURE, target=args.target, signature=args.signature)
+    if args.return_type is not None:
+        return Scenario(
+            kind=ScenarioKind.RETURN_TYPE, target=args.target, return_type=args.return_type
+        )
+    return Scenario(
+        kind=ScenarioKind.REMOVE_IMPORT, target=args.target, specifier=args.remove_import
+    )
+
+
+def _simulate(args: argparse.Namespace) -> None:
+    report = simulate_change(
+        args.path,
+        _scenario(args),
+        config=_config(args),
+        limits=TraversalLimits(max_depth=args.depth),
+        risk=_risk(args),
+    )
+    if not _write_json(report, args.json):
+        print("\n".join(_simulation_lines(report)))
+
+
+def _simulation_lines(report: SimulationReport) -> list[str]:
+    outside = [e for e in report.errors if not e.in_target]
+    inside = [e for e in report.errors if e.in_target]
+    out = [
+        f"Simulation   {report.scenario.kind} {report.target}",
+        f"Checked      {report.files_checked} files, "
+        f"{report.baseline_errors} existing errors ignored",
+        "",
+        f"Would no longer compile ({len(outside)})",
+        *_error_lines(outside),
+    ]
+    if inside:
+        out += ["", f"To adapt in the target itself ({len(inside)})", *_error_lines(inside)]
+    if report.unflagged_uses:
+        out += ["", f"Uses that the compiler accepts ({len(report.unflagged_uses)})"]
+        out += [f"  {_evidence(d)}" for d in report.unflagged_uses]
+    if report.orphaned:
+        out += ["", f"Used by nothing else ({len(report.orphaned)})"]
+        out += [f"  {id}" for id in report.orphaned]
+    out += ["", *_impact_lines(report.impact)]
+    out += [f"\nNote: {text}" for text in report.limitations]
+    return out
+
+
+def _error_lines(errors: Sequence[CompileError]) -> list[str]:
+    out: list[str] = []
+    for e in errors[:MAX_LISTED]:
+        out.append(f"  {e.file}:{e.line}  {e.symbol or 'top-level code'}")
+        out.append(f"        TS{e.code} {e.message}")
+    if len(errors) > MAX_LISTED:
+        files = len({e.file for e in errors})
+        out.append(f"  ... {len(errors) - MAX_LISTED} more, in {files} files overall; see --json")
+    return out
+
+
+def _risk_lines(risk: RiskReport) -> list[str]:
+    out = [f"Risk         {risk.score}/100, {risk.category} (heuristic, not a probability)"]
+    for f in risk.factors:
+        if f.points:
+            out.append(f"  {f.points:>4}/{f.maximum:<4g} {f.name}: {f.summary}")
+    if risk.recommendations:
+        out += ["", "Next steps", *(f"  - {text}" for text in risk.recommendations)]
+    return out
 
 
 def _impact_lines(report: ImpactReport) -> list[str]:
@@ -244,10 +359,13 @@ def _impact_lines(report: ImpactReport) -> list[str]:
     else:
         out += [f"Target       {t}" for t in report.targets]
     out += [
-        f"Affected     {stats.symbols} symbols in {stats.files} files: {stats.direct} directly, "
+        f"Affected     {len(report.affected)} components ({stats.symbols} symbols, the rest files) "
+        f"in {stats.files} files: {stats.direct} directly, "
         f"{stats.indirect} indirectly; {stats.potential} only potentially",
         f"Tests        {stats.tests}",
     ]
+    if report.risk:
+        out += _risk_lines(report.risk)
     if report.broken_uses:
         out += ["", f"Unchanged code that uses something missing ({len(report.broken_uses)})"]
         for b in report.broken_uses:
@@ -309,6 +427,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 _diff(args)
             case "impact":
                 _impact(args)
+            case "simulate":
+                _simulate(args)
             case "cycles":
                 _cycles(args)
             case _:
