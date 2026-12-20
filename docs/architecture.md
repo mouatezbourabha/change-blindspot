@@ -27,7 +27,10 @@ ai/          explain(report) -> ExplanationResult, optional
   client/    Node.js   official Anthropic SDK
    |
    v
-cli.py, mcp_server/   (later: local HTTP API, on the same functions)
+cli.py, mcp_server/, api/   three ways in, on the same functions
+                     |
+                     v
+dashboard/           Next.js, exported as static files and served by api/
 
 cache.py, storage/   reused scans and past analyses, in ~/.change-blindspot
 ```
@@ -58,6 +61,18 @@ adds what the compiler cannot see: code that still compiles, but depends on what
 
 **Text supplied by the user is parsed before use.** A name, a type or a signature must be exactly that, so
 that an edit cannot insert other code.
+
+**The dashboard is a set of static files.** Next.js builds it once, and the Python server that answers its
+requests also serves it. There is one process to start, one address, and no Node.js server. Its types are
+generated from the API, and a test fails when they are out of date.
+
+**The graph of an impact is a tree of evidence.** The change is on the left, with one column per step of
+distance. Each component hangs from the one that leads to it on its nearest path, and tests are grouped by
+file. Beyond 60 nodes the farthest are only listed: a picture of 1000 nodes explains nothing.
+
+**Next.js compiles with WebAssembly when it must.** Windows Smart App Control blocks its native compiler. Its own
+fallback tries to download the WebAssembly one and fails on Windows, so `prepare-compiler.mjs` puts the same
+official package, installed by npm, where Next.js looks for it.
 
 **Scans are reused when nothing that matters has changed.** The key covers sources, configuration, type
 declarations, file names, options, installed packages and the extractor itself. Files are read and hashed on

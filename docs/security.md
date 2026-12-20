@@ -23,12 +23,25 @@ Anthropic like the rest of your conversation: names, paths and signatures, but n
 
 Claude chooses the path to analyse. `BLINDSPOT_ALLOWED_ROOTS` limits it to some directories.
 
+## The dashboard
+
+| Risk | Protection |
+|---|---|
+| Access from the network | The server listens on 127.0.0.1 only |
+| A web page open in the same browser | Requests must name this server as their host, which defeats DNS rebinding. Those that act need a header that another site cannot send, and no other origin is allowed |
+| Being framed, or loading remote content | A content security policy forbids both. Fonts are included, and a test checks that no request leaves the machine |
+| Sending data to Claude by mistake | Explanations are off until you allow them. Each one shows the exact facts first, and waits for a click |
+| Credentials | The page never asks for a key and the server never returns one. It only says whether a variable is set |
+
+Any program that runs under your account can use this server, as it could read your files directly.
+
 ## What is stored
 
 `~/.change-blindspot/history.sqlite3` holds the last 200 analyses and 12 scans: names, paths, signatures and
 compiler messages, without source code and without encryption. `BLINDSPOT_DATA` chooses another directory.
 `--no-store` keeps nothing, and cannot be used with the MCP server, which needs it to find an analysis again.
-Delete the directory to erase everything.
+The dashboard adds `settings.json`. Delete the directory to
+erase everything.
 
 ## What `--explain` sends
 

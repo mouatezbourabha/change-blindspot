@@ -17,12 +17,14 @@ cannot resolve instead of guessing.
 | 4. Counterfactual simulation and risk | **Done** |
 | 5. AI explanations and test recommendations | **Done**, explanations not yet tried with the real API |
 | 6. MCP server for Claude Code | **Done**, calls by Claude itself not yet observed |
-| 7. Dashboard and demonstration | Not started |
+| 7. Dashboard and demonstration | **Done** |
+
+![A simulated change: what breaks, what depends on it, and the risk](docs/images/simulation.png)
 
 Today the tool compares two versions symbol by symbol and explains what the change may affect, tests
 included. It also predicts what a change would break before you write it, scores the
 risk and recommends tests. Claude can explain the result, if you ask. Claude Code can
-use all of it through MCP. There is no dashboard yet.
+use all of it through MCP, and a dashboard shows it.
 
 ## Install
 
@@ -32,6 +34,13 @@ You need [uv](https://docs.astral.sh/uv/), Git, Node.js 22.13 or later, and a co
 uv sync
 npm ci --ignore-scripts --prefix src/change_blindspot/parser/extractor
 uv run python -m change_blindspot doctor
+```
+
+For the dashboard:
+
+```
+npm ci --ignore-scripts --prefix dashboard
+npm run build --prefix dashboard
 ```
 
 For explanations by Claude, which are optional:
@@ -119,6 +128,19 @@ uv run python -m change_blindspot deps tests/fixtures/sample-shop computeTax
 It finds six dependents, up to the test three calls away. The expected symbols, imports and
 dependencies of the whole sample are in [tests/fixtures/expected](tests/fixtures/expected).
 
+## Dashboard
+
+```
+uv run python -m change_blindspot dashboard PATH
+```
+
+It opens `http://127.0.0.1:8724/`, served from your computer to your computer only. Six pages: overview,
+explorer, impact, simulator, history and settings. Everything they show comes from the engine, and every
+analysis made from the command line or Claude Code appears in the history. `--port` and `--no-browser` do what
+they say.
+
+The [demonstration](docs/demo.md) is a guided tour of ten minutes.
+
 ## Use from Claude Code
 
 Install as above, then create `.mcp.json` at the root of the project you want to analyse, with the path of
@@ -165,11 +187,21 @@ uv run python scripts/crosscheck_changes.py PATH
 uv run python scripts/crosscheck_simulation.py PATH TSCONFIG
 ```
 
-The last four commands check the engine on any repository: declarations against Tree-sitter,
+```
+uv run python scripts/export_openapi.py && npm run types --prefix dashboard
+npm test --prefix dashboard
+npm run test:e2e --prefix dashboard
+```
+
+The first line updates the contract between the API and the dashboard. The end-to-end tests drive the built
+dashboard in an installed Edge or Chrome.
+
+The last four commands of the first block check the engine on any repository: declarations against Tree-sitter,
 references against the "find all references" feature of TypeScript, changes against `git diff`, and simulations against `tsc` on an edited copy.
 
 ## Read more
 
+- [Demonstration](docs/demo.md)
 - [Architecture](docs/architecture.md)
 - [Methodology](docs/methodology.md)
 - [Security and privacy](docs/security.md)

@@ -27,6 +27,7 @@ from ..models import (
     SourceFile,
     Status,
     Symbol,
+    SymbolKind,
     Traversal,
     TraversalLimits,
     UnresolvedCall,
@@ -178,6 +179,26 @@ class DependencyGraph:
     def overrides(self, node: str) -> bool:
         """Whether it redefines a member of a base type."""
         return any(d.relation is Relation.OVERRIDES for d in self._edges_from(node))
+
+    def tested(self) -> set[str]:
+        """Everything that a test can reach, confirmed or not."""
+        found = {
+            id
+            for id in (*self.symbols, *self.files)
+            if (
+                self.symbols[id].kind is SymbolKind.TEST
+                if id in self.symbols
+                else self.files[id].is_test
+            )
+        }
+        queue = deque(found)
+        while queue:
+            for d in self._edges_from(queue.popleft()):
+                follows = _is_use(d) and d.relation not in FILE_RELATIONS
+                if follows and d.target not in found:
+                    found.add(d.target)
+                    queue.append(d.target)
+        return found
 
     def possible_callers(self, node: str) -> list[UnresolvedCall]:
         """Unresolved calls to the same name. They may, or may not, concern this symbol."""

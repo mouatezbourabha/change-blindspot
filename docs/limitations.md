@@ -1,9 +1,5 @@
 # Limitations
 
-## Not implemented yet
-
-The dashboard. See the status table in the README.
-
 ## Static analysis
 
 - JavaScript can choose modules, methods and properties at run time. Computed imports are reported
@@ -54,6 +50,14 @@ The dashboard. See the status table in the README.
 - The protocol is tested with a real client and a real process. Claude Code 2.1.353 connects and lists the six
   tools. A call decided by Claude itself has not been observed yet.
 - The first question about a large repository can take a minute, which may exceed the time limit of a client.
+
+## Dashboard
+
+- It analyses one repository at a time, for one person.
+- The interface is in English.
+- A long analysis cannot be cancelled, and shows elapsed time rather than progress.
+- Reading and writing a property with both a getter and a setter count as uses of both.
+- Tested in Edge, on Windows, at desktop and phone widths.
 
 ## Files
 

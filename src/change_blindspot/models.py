@@ -681,3 +681,18 @@ class ExplanationResult(Model):
 class StoredAnalysis(Model):
     created_at: str
     report: ImpactReport | SimulationReport
+
+
+class AnalysisSummary(Model):
+    """What a list of past analyses shows."""
+
+    id: str
+    kind: Literal["impact", "simulation"]
+    created_at: str
+    title: str
+    score: int
+    category: RiskCategory
+    affected: int
+    tests: int
+    breaking: int | None = None
+    """Places that would no longer compile. Only for simulations."""

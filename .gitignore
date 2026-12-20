@@ -11,3 +11,9 @@ build/
 .env.*
 !.env.example
 *.sqlite3
+.taste-skill/
+dashboard/out/
+dashboard/.next/
+dashboard/e2e/screenshots/
+dashboard/next-env.d.ts
+dashboard/*.tsbuildinfo

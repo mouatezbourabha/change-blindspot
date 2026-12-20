@@ -5,18 +5,27 @@ description = "Predictive software impact analysis for TypeScript and JavaScript
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.168.3",
     "gitpython>=3.2.1",
     "mcp>=2.4.0",
     "networkx>=3.4",
     "pathspec>=0.12",
     "pydantic>=2.10",
+    "uvicorn>=0.58.0",
 ]
 
 [project.scripts]
 blindspot = "change_blindspot.cli:main"
 
 [dependency-groups]
-dev = ["pytest", "ruff", "tree-sitter", "tree-sitter-javascript", "tree-sitter-typescript"]
+dev = [
+    "httpx2>=2.18.1",
+    "pytest",
+    "ruff",
+    "tree-sitter",
+    "tree-sitter-javascript",
+    "tree-sitter-typescript",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -43,5 +52,6 @@ select = ["E", "F", "I", "B", "UP", "S", "RUF"]
 [tool.pyright]
 include = ["src"]
 typeCheckingMode = "strict"
+reportUnusedFunction = false  # Routes are registered by their decorator.
 venvPath = "."
 venv = ".venv"

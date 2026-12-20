@@ -1,0 +1,3099 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Change Blindspot",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/health": {
+   "get": {
+    "summary": "Health",
+    "operationId": "health_api_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/settings": {
+   "get": {
+    "summary": "Get Settings",
+    "operationId": "get_settings_api_settings_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Settings"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "summary": "Put Settings",
+    "description": "Everything but the repository, which has its own request.",
+    "operationId": "put_settings_api_settings_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Settings"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Settings"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/repository": {
+   "post": {
+    "summary": "Open Repository",
+    "operationId": "open_repository_api_repository_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OpenRepository"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Settings"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/overview": {
+   "get": {
+    "summary": "Get Overview",
+    "operationId": "get_overview_api_overview_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Overview"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/explorer": {
+   "get": {
+    "summary": "Get Explorer",
+    "operationId": "get_explorer_api_explorer_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Explorer"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/node": {
+   "get": {
+    "summary": "Get Node",
+    "operationId": "get_node_api_node_get",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 2000,
+       "title": "Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NodeDetails"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/search": {
+   "get": {
+    "summary": "Get Search",
+    "operationId": "get_search_api_search_get",
+    "parameters": [
+     {
+      "name": "q",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "maxLength": 200,
+       "title": "Q"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 50,
+       "minimum": 1,
+       "default": 12,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/SymbolMatch"
+         },
+         "title": "Response Get Search Api Search Get"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/impact": {
+   "post": {
+    "summary": "Post Impact",
+    "operationId": "post_impact_api_impact_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ImpactRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ImpactReport"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/simulate": {
+   "post": {
+    "summary": "Post Simulate",
+    "operationId": "post_simulate_api_simulate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Scenario"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SimulationReport"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/analyses": {
+   "get": {
+    "summary": "Get Analyses",
+    "operationId": "get_analyses_api_analyses_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AnalysisSummary"
+         },
+         "type": "array",
+         "title": "Response Get Analyses Api Analyses Get"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/analyses/{id}": {
+   "get": {
+    "summary": "Get Analysis",
+    "operationId": "get_analysis_api_analyses__id__get",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{12}$",
+       "title": "Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AnalysisResponse"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "summary": "Delete Analysis",
+    "operationId": "delete_analysis_api_analyses__id__delete",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{12}$",
+       "title": "Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/analyses/{id}/context": {
+   "get": {
+    "summary": "Get Context",
+    "description": "What an explanation would send. Sends nothing.",
+    "operationId": "get_context_api_analyses__id__context_get",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{12}$",
+       "title": "Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExplanationContext"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/analyses/{id}/explanation": {
+   "post": {
+    "summary": "Post Explanation",
+    "operationId": "post_explanation_api_analyses__id__explanation_post",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{12}$",
+       "title": "Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExplanationResult"
+        }
+       }
+      }
+     },
+     "400": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "Bad Request"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AIConfig": {
+    "properties": {
+     "model": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._@:-]{1,100}$",
+      "title": "Model",
+      "default": "claude-opus-5-5"
+     },
+     "effort": {
+      "type": "string",
+      "enum": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "title": "Effort",
+      "default": "medium"
+     },
+     "privacy": {
+      "$ref": "#/components/schemas/Privacy",
+      "default": "names"
+     },
+     "language": {
+      "type": "string",
+      "pattern": "^[^\\W\\d_][\\w -]{1,30}$",
+      "title": "Language",
+      "default": "English"
+     },
+     "max_evidence": {
+      "type": "integer",
+      "maximum": 300.0,
+      "minimum": 1.0,
+      "title": "Max Evidence",
+      "default": 60
+     },
+     "max_output_tokens": {
+      "type": "integer",
+      "maximum": 20000.0,
+      "minimum": 1000.0,
+      "title": "Max Output Tokens",
+      "default": 16000
+     },
+     "timeout_seconds": {
+      "type": "number",
+      "exclusiveMinimum": 0.0,
+      "title": "Timeout Seconds",
+      "default": 180
+     },
+     "max_retries": {
+      "type": "integer",
+      "maximum": 5.0,
+      "minimum": 0.0,
+      "title": "Max Retries",
+      "default": 2
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "AIConfig"
+   },
+   "Affected": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "depth": {
+      "type": "integer",
+      "title": "Depth"
+     },
+     "status": {
+      "$ref": "#/components/schemas/Status"
+     },
+     "origins": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Origins"
+     },
+     "path": {
+      "items": {
+       "$ref": "#/components/schemas/Dependency"
+      },
+      "type": "array",
+      "title": "Path"
+     },
+     "explanation": {
+      "type": "string",
+      "title": "Explanation"
+     },
+     "from_base": {
+      "type": "boolean",
+      "title": "From Base",
+      "default": false
+     },
+     "is_test": {
+      "type": "boolean",
+      "title": "Is Test",
+      "default": false
+     },
+     "is_changed": {
+      "type": "boolean",
+      "title": "Is Changed",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "file",
+     "depth",
+     "status",
+     "origins",
+     "path",
+     "explanation"
+    ],
+    "title": "Affected"
+   },
+   "AnalysisResponse": {
+    "properties": {
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "impact": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ImpactReport"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "simulation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/SimulationReport"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "created_at",
+     "impact",
+     "simulation"
+    ],
+    "title": "AnalysisResponse"
+   },
+   "AnalysisSummary": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "impact",
+       "simulation"
+      ],
+      "title": "Kind"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "score": {
+      "type": "integer",
+      "title": "Score"
+     },
+     "category": {
+      "$ref": "#/components/schemas/RiskCategory"
+     },
+     "affected": {
+      "type": "integer",
+      "title": "Affected"
+     },
+     "tests": {
+      "type": "integer",
+      "title": "Tests"
+     },
+     "breaking": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Breaking"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "created_at",
+     "title",
+     "score",
+     "category",
+     "affected",
+     "tests"
+    ],
+    "title": "AnalysisSummary",
+    "description": "What a list of past analyses shows."
+   },
+   "Aspect": {
+    "type": "string",
+    "enum": [
+     "signature",
+     "return_type",
+     "exports",
+     "heritage",
+     "code"
+    ],
+    "title": "Aspect",
+    "description": "What differs in a symbol."
+   },
+   "BrokenUse": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "missing": {
+      "type": "string",
+      "title": "Missing"
+     },
+     "relation": {
+      "$ref": "#/components/schemas/Relation"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "lines": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Lines"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "source",
+     "missing",
+     "relation",
+     "file",
+     "lines"
+    ],
+    "title": "BrokenUse",
+    "description": "Unchanged code that used a symbol which no longer exists."
+   },
+   "ChangeKind": {
+    "type": "string",
+    "enum": [
+     "added",
+     "removed",
+     "modified",
+     "renamed"
+    ],
+    "title": "ChangeKind"
+   },
+   "ChangeSet": {
+    "properties": {
+     "base": {
+      "$ref": "#/components/schemas/Version"
+     },
+     "head": {
+      "$ref": "#/components/schemas/Version"
+     },
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/FileChange"
+      },
+      "type": "array",
+      "title": "Files"
+     },
+     "symbols": {
+      "items": {
+       "$ref": "#/components/schemas/SymbolChange"
+      },
+      "type": "array",
+      "title": "Symbols"
+     },
+     "configuration": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Configuration",
+      "default": []
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "base",
+     "head",
+     "files",
+     "symbols"
+    ],
+    "title": "ChangeSet"
+   },
+   "CompileError": {
+    "properties": {
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "code": {
+      "type": "integer",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     },
+     "symbol": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Symbol"
+     },
+     "in_target": {
+      "type": "boolean",
+      "title": "In Target"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "file",
+     "line",
+     "code",
+     "message",
+     "symbol",
+     "in_target"
+    ],
+    "title": "CompileError",
+    "description": "An error that TypeScript reports with the change and not without it."
+   },
+   "Cycle": {
+    "properties": {
+     "files": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Files"
+     },
+     "example": {
+      "items": {
+       "$ref": "#/components/schemas/Dependency"
+      },
+      "type": "array",
+      "title": "Example"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "files",
+     "example"
+    ],
+    "title": "Cycle"
+   },
+   "Dependency": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "target": {
+      "type": "string",
+      "title": "Target"
+     },
+     "relation": {
+      "$ref": "#/components/schemas/Relation"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "lines": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Lines"
+     },
+     "status": {
+      "$ref": "#/components/schemas/Status",
+      "default": "confirmed"
+     },
+     "detection": {
+      "$ref": "#/components/schemas/Detection",
+      "default": "type_checker"
+     },
+     "type_only": {
+      "type": "boolean",
+      "title": "Type Only",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "source",
+     "target",
+     "relation",
+     "file",
+     "lines"
+    ],
+    "title": "Dependency",
+    "description": "``source`` depends on ``target``. Either may be a symbol identifier or a file path."
+   },
+   "Detection": {
+    "type": "string",
+    "enum": [
+     "syntax",
+     "module_resolution",
+     "type_checker",
+     "dispatch"
+    ],
+    "title": "Detection"
+   },
+   "EvidenceItem": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "text": {
+      "type": "string",
+      "title": "Text"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "status",
+     "text"
+    ],
+    "title": "EvidenceItem",
+    "description": "One fact established by the engine. The only things Claude is told."
+   },
+   "ExistingTest": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "status": {
+      "$ref": "#/components/schemas/Status"
+     },
+     "depth": {
+      "type": "integer",
+      "title": "Depth"
+     },
+     "covers": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Covers"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "file",
+     "line",
+     "status",
+     "depth",
+     "covers",
+     "reason"
+    ],
+    "title": "ExistingTest"
+   },
+   "Explanation": {
+    "properties": {
+     "summary": {
+      "items": {
+       "$ref": "#/components/schemas/Statement"
+      },
+      "type": "array",
+      "title": "Summary"
+     },
+     "important_paths": {
+      "items": {
+       "$ref": "#/components/schemas/Statement"
+      },
+      "type": "array",
+      "title": "Important Paths"
+     },
+     "architecture": {
+      "items": {
+       "$ref": "#/components/schemas/Statement"
+      },
+      "type": "array",
+      "title": "Architecture"
+     },
+     "uncertainty": {
+      "items": {
+       "$ref": "#/components/schemas/Statement"
+      },
+      "type": "array",
+      "title": "Uncertainty"
+     },
+     "tests": {
+      "items": {
+       "$ref": "#/components/schemas/Statement"
+      },
+      "type": "array",
+      "title": "Tests"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/Statement"
+      },
+      "type": "array",
+      "title": "Steps"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "summary",
+     "important_paths",
+     "architecture",
+     "uncertainty",
+     "tests",
+     "steps"
+    ],
+    "title": "Explanation"
+   },
+   "ExplanationContext": {
+    "properties": {
+     "privacy": {
+      "$ref": "#/components/schemas/Privacy"
+     },
+     "overview": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "object",
+      "title": "Overview"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceItem"
+      },
+      "type": "array",
+      "title": "Evidence"
+     },
+     "omitted": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Omitted"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "privacy",
+     "overview",
+     "evidence",
+     "omitted"
+    ],
+    "title": "ExplanationContext",
+    "description": "Everything that is sent, apart from fixed instructions."
+   },
+   "ExplanationResult": {
+    "properties": {
+     "available": {
+      "type": "boolean",
+      "title": "Available"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "explanation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Explanation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "rejected": {
+      "items": {
+       "$ref": "#/components/schemas/RejectedStatement"
+      },
+      "type": "array",
+      "title": "Rejected",
+      "default": []
+     },
+     "context": {
+      "$ref": "#/components/schemas/ExplanationContext"
+     },
+     "model": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Model"
+     },
+     "input_tokens": {
+      "type": "integer",
+      "title": "Input Tokens",
+      "default": 0
+     },
+     "output_tokens": {
+      "type": "integer",
+      "title": "Output Tokens",
+      "default": 0
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "available",
+     "context"
+    ],
+    "title": "ExplanationResult"
+   },
+   "Explorer": {
+    "properties": {
+     "files": {
+      "items": {
+       "$ref": "#/components/schemas/ExplorerFile"
+      },
+      "type": "array",
+      "title": "Files"
+     },
+     "cycles": {
+      "items": {
+       "$ref": "#/components/schemas/Cycle"
+      },
+      "type": "array",
+      "title": "Cycles"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "files",
+     "cycles"
+    ],
+    "title": "Explorer"
+   },
+   "ExplorerFile": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "language": {
+      "type": "string",
+      "title": "Language"
+     },
+     "lines": {
+      "type": "integer",
+      "title": "Lines"
+     },
+     "is_test": {
+      "type": "boolean",
+      "title": "Is Test"
+     },
+     "symbols": {
+      "type": "integer",
+      "title": "Symbols"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "path",
+     "language",
+     "lines",
+     "is_test",
+     "symbols"
+    ],
+    "title": "ExplorerFile"
+   },
+   "FileChange": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "title": "Path"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ChangeKind"
+     },
+     "previous_path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Path"
+     },
+     "top_level_code": {
+      "type": "boolean",
+      "title": "Top Level Code",
+      "default": false
+     },
+     "added_imports": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Added Imports",
+      "default": []
+     },
+     "removed_imports": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Removed Imports",
+      "default": []
+     },
+     "cosmetic": {
+      "type": "boolean",
+      "title": "Cosmetic",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "path",
+     "kind"
+    ],
+    "title": "FileChange"
+   },
+   "Finding": {
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "untested_hotspot",
+       "cycle",
+       "unresolved_import",
+       "parse_error",
+       "unresolved_calls"
+      ],
+      "title": "Kind"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail"
+     },
+     "symbol": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Symbol"
+     },
+     "file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File"
+     },
+     "line": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "kind",
+     "title",
+     "detail"
+    ],
+    "title": "Finding"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "Health": {
+    "properties": {
+     "version": {
+      "type": "string",
+      "title": "Version"
+     },
+     "node": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Node"
+     },
+     "typescript": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Typescript"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "ai_client_installed": {
+      "type": "boolean",
+      "title": "Ai Client Installed"
+     },
+     "ai_key_present": {
+      "type": "boolean",
+      "title": "Ai Key Present"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "version",
+     "node",
+     "typescript",
+     "problem",
+     "ai_client_installed",
+     "ai_key_present"
+    ],
+    "title": "Health"
+   },
+   "Hotspot": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "uses": {
+      "type": "integer",
+      "title": "Uses"
+     },
+     "tested": {
+      "type": "boolean",
+      "title": "Tested"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "file",
+     "line",
+     "uses",
+     "tested"
+    ],
+    "title": "Hotspot",
+    "description": "A symbol with many users."
+   },
+   "ImpactReport": {
+    "properties": {
+     "analysis_id": {
+      "type": "string",
+      "title": "Analysis Id"
+     },
+     "root": {
+      "type": "string",
+      "title": "Root"
+     },
+     "changes": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChangeSet"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "targets": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Targets"
+     },
+     "affected": {
+      "items": {
+       "$ref": "#/components/schemas/Affected"
+      },
+      "type": "array",
+      "title": "Affected"
+     },
+     "tests": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Tests"
+     },
+     "broken_uses": {
+      "items": {
+       "$ref": "#/components/schemas/BrokenUse"
+      },
+      "type": "array",
+      "title": "Broken Uses"
+     },
+     "possible_callers": {
+      "items": {
+       "$ref": "#/components/schemas/UnresolvedCall"
+      },
+      "type": "array",
+      "title": "Possible Callers"
+     },
+     "stats": {
+      "$ref": "#/components/schemas/ImpactStats"
+     },
+     "limits": {
+      "$ref": "#/components/schemas/TraversalLimits"
+     },
+     "truncated": {
+      "type": "boolean",
+      "title": "Truncated"
+     },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/ScanWarning"
+      },
+      "type": "array",
+      "title": "Warnings"
+     },
+     "risk": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/RiskReport"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "tests_advice": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Recommendations"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "analysis_id",
+     "root",
+     "changes",
+     "targets",
+     "affected",
+     "tests",
+     "broken_uses",
+     "possible_callers",
+     "stats",
+     "limits",
+     "truncated",
+     "warnings"
+    ],
+    "title": "ImpactReport"
+   },
+   "ImpactRequest": {
+    "properties": {
+     "symbols": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "maxItems": 50,
+      "title": "Symbols",
+      "default": []
+     },
+     "base": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Base"
+     },
+     "head": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 200
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Head"
+     },
+     "from_merge_base": {
+      "type": "boolean",
+      "title": "From Merge Base",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "ImpactRequest"
+   },
+   "ImpactStats": {
+    "properties": {
+     "targets": {
+      "type": "integer",
+      "title": "Targets"
+     },
+     "direct": {
+      "type": "integer",
+      "title": "Direct"
+     },
+     "indirect": {
+      "type": "integer",
+      "title": "Indirect"
+     },
+     "confirmed": {
+      "type": "integer",
+      "title": "Confirmed"
+     },
+     "potential": {
+      "type": "integer",
+      "title": "Potential"
+     },
+     "symbols": {
+      "type": "integer",
+      "title": "Symbols"
+     },
+     "files": {
+      "type": "integer",
+      "title": "Files"
+     },
+     "tests": {
+      "type": "integer",
+      "title": "Tests"
+     },
+     "max_depth": {
+      "type": "integer",
+      "title": "Max Depth"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "targets",
+     "direct",
+     "indirect",
+     "confirmed",
+     "potential",
+     "symbols",
+     "files",
+     "tests",
+     "max_depth"
+    ],
+    "title": "ImpactStats"
+   },
+   "Link": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "relation": {
+      "type": "string",
+      "title": "Relation"
+     },
+     "status": {
+      "$ref": "#/components/schemas/Status"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "lines": {
+      "items": {
+       "type": "integer"
+      },
+      "type": "array",
+      "title": "Lines"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "relation",
+     "status",
+     "file",
+     "lines"
+    ],
+    "title": "Link",
+    "description": "One dependency, seen from one of its ends."
+   },
+   "MissingTest": {
+    "properties": {
+     "symbol": {
+      "type": "string",
+      "title": "Symbol"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "symbol",
+     "file",
+     "line",
+     "reason"
+    ],
+    "title": "MissingTest"
+   },
+   "NodeDetails": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "symbol": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Symbol"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "members": {
+      "items": {
+       "$ref": "#/components/schemas/SymbolMatch"
+      },
+      "type": "array",
+      "title": "Members"
+     },
+     "used_by": {
+      "items": {
+       "$ref": "#/components/schemas/Link"
+      },
+      "type": "array",
+      "title": "Used By"
+     },
+     "uses": {
+      "items": {
+       "$ref": "#/components/schemas/Link"
+      },
+      "type": "array",
+      "title": "Uses"
+     },
+     "possible_callers": {
+      "items": {
+       "$ref": "#/components/schemas/UnresolvedCall"
+      },
+      "type": "array",
+      "title": "Possible Callers"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "symbol",
+     "file",
+     "members",
+     "used_by",
+     "uses",
+     "possible_callers"
+    ],
+    "title": "NodeDetails"
+   },
+   "OpenRepository": {
+    "properties": {
+     "path": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Path"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "path"
+    ],
+    "title": "OpenRepository"
+   },
+   "Overview": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "root": {
+      "type": "string",
+      "title": "Root"
+     },
+     "fingerprint": {
+      "type": "string",
+      "title": "Fingerprint"
+     },
+     "stats": {
+      "$ref": "#/components/schemas/ScanStats"
+     },
+     "hotspots": {
+      "items": {
+       "$ref": "#/components/schemas/Hotspot"
+      },
+      "type": "array",
+      "title": "Hotspots"
+     },
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/Finding"
+      },
+      "type": "array",
+      "title": "Findings"
+     },
+     "analyses": {
+      "items": {
+       "$ref": "#/components/schemas/AnalysisSummary"
+      },
+      "type": "array",
+      "title": "Analyses"
+     },
+     "warnings": {
+      "items": {
+       "$ref": "#/components/schemas/ScanWarning"
+      },
+      "type": "array",
+      "title": "Warnings"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "root",
+     "fingerprint",
+     "stats",
+     "hotspots",
+     "findings",
+     "analyses",
+     "warnings"
+    ],
+    "title": "Overview"
+   },
+   "Parameter": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Type"
+     },
+     "optional": {
+      "type": "boolean",
+      "title": "Optional",
+      "default": false
+     },
+     "rest": {
+      "type": "boolean",
+      "title": "Rest",
+      "default": false
+     },
+     "has_default": {
+      "type": "boolean",
+      "title": "Has Default",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "title": "Parameter"
+   },
+   "Privacy": {
+    "type": "string",
+    "enum": [
+     "names",
+     "anonymous"
+    ],
+    "title": "Privacy"
+   },
+   "Problem": {
+    "properties": {
+     "detail": {
+      "type": "string",
+      "title": "Detail"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "detail"
+    ],
+    "title": "Problem"
+   },
+   "Recommendations": {
+    "properties": {
+     "files": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Files"
+     },
+     "existing": {
+      "items": {
+       "$ref": "#/components/schemas/ExistingTest"
+      },
+      "type": "array",
+      "title": "Existing"
+     },
+     "missing": {
+      "items": {
+       "$ref": "#/components/schemas/MissingTest"
+      },
+      "type": "array",
+      "title": "Missing"
+     },
+     "scenarios": {
+      "items": {
+       "$ref": "#/components/schemas/SuggestedCase"
+      },
+      "type": "array",
+      "title": "Scenarios"
+     },
+     "omitted": {
+      "type": "integer",
+      "title": "Omitted",
+      "default": 0
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "files",
+     "existing",
+     "missing",
+     "scenarios"
+    ],
+    "title": "Recommendations"
+   },
+   "RejectedStatement": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "text",
+     "reason"
+    ],
+    "title": "RejectedStatement"
+   },
+   "Relation": {
+    "type": "string",
+    "enum": [
+     "contains",
+     "imports",
+     "reexports",
+     "calls",
+     "instantiates",
+     "renders",
+     "references",
+     "uses_type",
+     "extends",
+     "implements",
+     "overrides"
+    ],
+    "title": "Relation"
+   },
+   "RiskCategory": {
+    "type": "string",
+    "enum": [
+     "low",
+     "moderate",
+     "high",
+     "critical"
+    ],
+    "title": "RiskCategory"
+   },
+   "RiskFactor": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "points": {
+      "type": "number",
+      "title": "Points"
+     },
+     "maximum": {
+      "type": "number",
+      "title": "Maximum"
+     },
+     "summary": {
+      "type": "string",
+      "title": "Summary"
+     },
+     "evidence": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Evidence",
+      "default": []
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "name",
+     "points",
+     "maximum",
+     "summary"
+    ],
+    "title": "RiskFactor"
+   },
+   "RiskReport": {
+    "properties": {
+     "score": {
+      "type": "integer",
+      "maximum": 100.0,
+      "minimum": 0.0,
+      "title": "Score"
+     },
+     "category": {
+      "$ref": "#/components/schemas/RiskCategory"
+     },
+     "factors": {
+      "items": {
+       "$ref": "#/components/schemas/RiskFactor"
+      },
+      "type": "array",
+      "title": "Factors"
+     },
+     "missing_information": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Missing Information"
+     },
+     "recommendations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Recommendations"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "score",
+     "category",
+     "factors",
+     "missing_information",
+     "recommendations"
+    ],
+    "title": "RiskReport"
+   },
+   "ScanStats": {
+    "properties": {
+     "files": {
+      "type": "integer",
+      "title": "Files"
+     },
+     "test_files": {
+      "type": "integer",
+      "title": "Test Files"
+     },
+     "files_with_parse_errors": {
+      "type": "integer",
+      "title": "Files With Parse Errors"
+     },
+     "symbols": {
+      "type": "integer",
+      "title": "Symbols"
+     },
+     "symbols_by_kind": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Symbols By Kind"
+     },
+     "imports": {
+      "type": "integer",
+      "title": "Imports"
+     },
+     "imports_by_status": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Imports By Status"
+     },
+     "exports": {
+      "type": "integer",
+      "title": "Exports"
+     },
+     "dependencies": {
+      "type": "integer",
+      "title": "Dependencies"
+     },
+     "dependencies_by_relation": {
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "type": "object",
+      "title": "Dependencies By Relation"
+     },
+     "unresolved_calls": {
+      "type": "integer",
+      "title": "Unresolved Calls"
+     },
+     "skipped": {
+      "type": "integer",
+      "title": "Skipped"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "files",
+     "test_files",
+     "files_with_parse_errors",
+     "symbols",
+     "symbols_by_kind",
+     "imports",
+     "imports_by_status",
+     "exports",
+     "dependencies",
+     "dependencies_by_relation",
+     "unresolved_calls",
+     "skipped"
+    ],
+    "title": "ScanStats"
+   },
+   "ScanWarning": {
+    "properties": {
+     "code": {
+      "type": "string",
+      "title": "Code"
+     },
+     "message": {
+      "type": "string",
+      "title": "Message"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "code",
+     "message"
+    ],
+    "title": "ScanWarning"
+   },
+   "Scenario": {
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/ScenarioKind"
+     },
+     "target": {
+      "type": "string",
+      "title": "Target"
+     },
+     "new_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "New Name"
+     },
+     "signature": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Signature"
+     },
+     "return_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Return Type"
+     },
+     "specifier": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Specifier"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "kind",
+     "target"
+    ],
+    "title": "Scenario"
+   },
+   "ScenarioKind": {
+    "type": "string",
+    "enum": [
+     "delete",
+     "rename",
+     "signature",
+     "return_type",
+     "remove_import"
+    ],
+    "title": "ScenarioKind"
+   },
+   "Settings": {
+    "properties": {
+     "repository": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Repository"
+     },
+     "recent": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Recent",
+      "default": []
+     },
+     "exclude": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Exclude",
+      "default": []
+     },
+     "respect_gitignore": {
+      "type": "boolean",
+      "title": "Respect Gitignore",
+      "default": true
+     },
+     "limits": {
+      "$ref": "#/components/schemas/TraversalLimits",
+      "default": {
+       "max_depth": 10,
+       "max_results": 1000
+      }
+     },
+     "critical_paths": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Critical Paths",
+      "default": []
+     },
+     "ai_enabled": {
+      "type": "boolean",
+      "title": "Ai Enabled",
+      "default": false
+     },
+     "ai": {
+      "$ref": "#/components/schemas/AIConfig",
+      "default": {
+       "model": "claude-opus-5-5",
+       "effort": "medium",
+       "privacy": "names",
+       "language": "English",
+       "max_evidence": 60,
+       "max_output_tokens": 16000,
+       "timeout_seconds": 180.0,
+       "max_retries": 2
+      }
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "Settings"
+   },
+   "SimulationReport": {
+    "properties": {
+     "analysis_id": {
+      "type": "string",
+      "title": "Analysis Id"
+     },
+     "scenario": {
+      "$ref": "#/components/schemas/Scenario"
+     },
+     "target": {
+      "type": "string",
+      "title": "Target"
+     },
+     "errors": {
+      "items": {
+       "$ref": "#/components/schemas/CompileError"
+      },
+      "type": "array",
+      "title": "Errors"
+     },
+     "unflagged_uses": {
+      "items": {
+       "$ref": "#/components/schemas/Dependency"
+      },
+      "type": "array",
+      "title": "Unflagged Uses"
+     },
+     "orphaned": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Orphaned"
+     },
+     "impact": {
+      "$ref": "#/components/schemas/ImpactReport"
+     },
+     "files_checked": {
+      "type": "integer",
+      "title": "Files Checked"
+     },
+     "truncated": {
+      "type": "boolean",
+      "title": "Truncated"
+     },
+     "baseline_errors": {
+      "type": "integer",
+      "title": "Baseline Errors"
+     },
+     "limitations": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Limitations"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "analysis_id",
+     "scenario",
+     "target",
+     "errors",
+     "unflagged_uses",
+     "orphaned",
+     "impact",
+     "files_checked",
+     "truncated",
+     "baseline_errors",
+     "limitations"
+    ],
+    "title": "SimulationReport",
+    "description": "Consequences of a change that was never written, nor executed."
+   },
+   "Statement": {
+    "properties": {
+     "text": {
+      "type": "string",
+      "title": "Text"
+     },
+     "basis": {
+      "type": "string",
+      "enum": [
+       "evidence",
+       "hypothesis"
+      ],
+      "title": "Basis"
+     },
+     "evidence": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Evidence"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "text",
+     "basis",
+     "evidence"
+    ],
+    "title": "Statement"
+   },
+   "Status": {
+    "type": "string",
+    "enum": [
+     "confirmed",
+     "potential"
+    ],
+    "title": "Status"
+   },
+   "SuggestedCase": {
+    "properties": {
+     "symbol": {
+      "type": "string",
+      "title": "Symbol"
+     },
+     "title": {
+      "type": "string",
+      "title": "Title"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "evidence": {
+      "type": "string",
+      "title": "Evidence"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "symbol",
+     "title",
+     "reason",
+     "evidence"
+    ],
+    "title": "SuggestedCase",
+    "description": "An idea for a test, derived from a declaration by a fixed rule."
+   },
+   "Symbol": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/SymbolKind"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "start_line": {
+      "type": "integer",
+      "title": "Start Line"
+     },
+     "end_line": {
+      "type": "integer",
+      "title": "End Line"
+     },
+     "parent_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parent Id"
+     },
+     "parameters": {
+      "items": {
+       "$ref": "#/components/schemas/Parameter"
+      },
+      "type": "array",
+      "title": "Parameters",
+      "default": []
+     },
+     "return_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Return Type"
+     },
+     "return_type_source": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TypeSource"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "export_names": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Export Names",
+      "default": []
+     },
+     "extends": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Extends",
+      "default": []
+     },
+     "implements": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Implements",
+      "default": []
+     },
+     "overloads": {
+      "type": "integer",
+      "title": "Overloads",
+      "default": 0
+     },
+     "is_async": {
+      "type": "boolean",
+      "title": "Is Async",
+      "default": false
+     },
+     "is_static": {
+      "type": "boolean",
+      "title": "Is Static",
+      "default": false
+     },
+     "is_abstract": {
+      "type": "boolean",
+      "title": "Is Abstract",
+      "default": false
+     },
+     "is_local": {
+      "type": "boolean",
+      "title": "Is Local",
+      "default": false
+     },
+     "hash": {
+      "type": "string",
+      "title": "Hash"
+     },
+     "tokens": {
+      "type": "integer",
+      "title": "Tokens"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "file",
+     "start_line",
+     "end_line",
+     "hash",
+     "tokens"
+    ],
+    "title": "Symbol"
+   },
+   "SymbolChange": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "previous_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Id"
+     },
+     "symbol_kind": {
+      "$ref": "#/components/schemas/SymbolKind"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ChangeKind"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     },
+     "aspects": {
+      "items": {
+       "$ref": "#/components/schemas/Aspect"
+      },
+      "type": "array",
+      "title": "Aspects",
+      "default": []
+     },
+     "before": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Before"
+     },
+     "after": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "After"
+     },
+     "details": {
+      "items": {
+       "type": "string"
+      },
+      "type": "array",
+      "title": "Details",
+      "default": []
+     },
+     "incompatible": {
+      "type": "boolean",
+      "title": "Incompatible",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "symbol_kind",
+     "kind",
+     "file",
+     "line"
+    ],
+    "title": "SymbolChange"
+   },
+   "SymbolKind": {
+    "type": "string",
+    "enum": [
+     "function",
+     "class",
+     "method",
+     "constructor",
+     "getter",
+     "setter",
+     "interface",
+     "type_alias",
+     "enum",
+     "namespace",
+     "variable",
+     "test"
+    ],
+    "title": "SymbolKind"
+   },
+   "SymbolMatch": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "title": "Id"
+     },
+     "kind": {
+      "type": "string",
+      "title": "Kind"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "file",
+     "line"
+    ],
+    "title": "SymbolMatch"
+   },
+   "TraversalLimits": {
+    "properties": {
+     "max_depth": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Max Depth",
+      "default": 10
+     },
+     "max_results": {
+      "type": "integer",
+      "minimum": 1.0,
+      "title": "Max Results",
+      "default": 1000
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "title": "TraversalLimits"
+   },
+   "TypeSource": {
+    "type": "string",
+    "enum": [
+     "declared",
+     "inferred"
+    ],
+    "title": "TypeSource"
+   },
+   "UnresolvedCall": {
+    "properties": {
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "reason": {
+      "type": "string",
+      "title": "Reason"
+     },
+     "file": {
+      "type": "string",
+      "title": "File"
+     },
+     "line": {
+      "type": "integer",
+      "title": "Line"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "source",
+     "name",
+     "reason",
+     "file",
+     "line"
+    ],
+    "title": "UnresolvedCall"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "Version": {
+    "properties": {
+     "label": {
+      "type": "string",
+      "title": "Label"
+     },
+     "commit": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Commit"
+     }
+    },
+    "additionalProperties": false,
+    "type": "object",
+    "required": [
+     "label"
+    ],
+    "title": "Version"
+   }
+  }
+ }
+}

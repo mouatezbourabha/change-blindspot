@@ -96,6 +96,10 @@ def _parser() -> argparse.ArgumentParser:
     _add_scan_options(cycles)
     cycles.add_argument("--types", action="store_true", help="count type-only imports")
 
+    dashboard = commands.add_parser("dashboard", help="open the dashboard in a browser")
+    dashboard.add_argument("path", nargs="?", help="repository to open")
+    dashboard.add_argument("--port", type=_positive, default=8724)
+    dashboard.add_argument("--no-browser", action="store_true")
     commands.add_parser("mcp", help="start the MCP server on stdin and stdout")
     commands.add_parser("doctor", help="check the installation")
     return parser
@@ -519,6 +523,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 _impact(args)
             case "simulate":
                 _simulate(args)
+            case "dashboard":
+                from .api.server import run as run_dashboard
+
+                run_dashboard(args.path, args.port, open_browser=not args.no_browser)
             case "mcp":
                 from .mcp_server.server import run  # Slow to load, and needed here only.
 

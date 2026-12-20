@@ -6,14 +6,21 @@ import os
 import sqlite3
 import zlib
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from ..errors import AnalysisNotFoundError, StorageError
-from ..models import ImpactReport, ScanResult, SimulationReport, StoredAnalysis
+from ..models import (
+    AnalysisSummary,
+    ImpactReport,
+    RiskCategory,
+    ScanResult,
+    SimulationReport,
+    StoredAnalysis,
+)
 
 DATA_VARIABLE = "BLINDSPOT_DATA"
 MAX_ANALYSES = 200
@@ -22,7 +29,7 @@ MAX_SCANS = 12
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS analyses (
     id TEXT NOT NULL, root TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL,
-    report BLOB NOT NULL, PRIMARY KEY (id, root)
+    report BLOB NOT NULL, summary TEXT, PRIMARY KEY (id, root)
 );
 CREATE TABLE IF NOT EXISTS scans (
     key TEXT PRIMARY KEY, used_at TEXT NOT NULL, scan BLOB NOT NULL
@@ -43,6 +50,9 @@ class Store:
             directory.mkdir(parents=True, exist_ok=True)
             with self._open() as db:
                 db.executescript(SCHEMA)
+                columns = {row[1] for row in db.execute("PRAGMA table_info(analyses)")}
+                if "summary" not in columns:  # Created before the dashboard existed.
+                    db.execute("ALTER TABLE analyses ADD COLUMN summary TEXT")
         except OSError as error:
             raise StorageError(f"Cannot write to {directory}.") from error
 
@@ -63,17 +73,18 @@ class Store:
     # --- Analyses ---
 
     def save(self, report: ImpactReport | SimulationReport) -> str:
-        simulation = isinstance(report, SimulationReport)
-        root = report.impact.root if simulation else report.root
+        root = report.impact.root if isinstance(report, SimulationReport) else report.root
+        summary = summarize(report, _now())
         row = (
-            report.analysis_id,
+            summary.id,
             root,
-            "simulation" if simulation else "impact",
-            _now(),
+            summary.kind,
+            summary.created_at,
             _pack(report.model_dump_json()),
+            summary.model_dump_json(),
         )
         with self._open() as db:
-            db.execute("INSERT OR REPLACE INTO analyses VALUES (?, ?, ?, ?, ?)", row)
+            db.execute("INSERT OR REPLACE INTO analyses VALUES (?, ?, ?, ?, ?, ?)", row)
             db.execute(
                 "DELETE FROM analyses WHERE rowid NOT IN "
                 "(SELECT rowid FROM analyses ORDER BY created_at DESC LIMIT ?)",
@@ -96,6 +107,24 @@ class Store:
             except (ValidationError, zlib.error):
                 pass  # Written by another version of this tool.
         raise AnalysisNotFoundError(f"No analysis {analysis_id!r} is stored for {root}.")
+
+    def recent(self, root: str, limit: int = MAX_ANALYSES) -> list[AnalysisSummary]:
+        """Past analyses of a repository, latest first."""
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT summary FROM analyses WHERE root = ? AND summary IS NOT NULL "
+                "ORDER BY created_at DESC LIMIT ?",
+                (root, limit),
+            ).fetchall()
+        found: list[AnalysisSummary] = []
+        for (summary,) in rows:
+            with suppress(ValidationError):  # Written by another version of this tool.
+                found.append(AnalysisSummary.model_validate_json(summary))
+        return found
+
+    def delete(self, analysis_id: str, root: str) -> None:
+        with self._open() as db:
+            db.execute("DELETE FROM analyses WHERE id = ? AND root = ?", (analysis_id, root))
 
     # --- Scans ---
 
@@ -121,6 +150,34 @@ class Store:
             return ScanResult.model_validate_json(_unpack(row[0]))
         except (ValidationError, zlib.error):
             return None
+
+
+def summarize(report: ImpactReport | SimulationReport, created_at: str) -> AnalysisSummary:
+    if isinstance(report, SimulationReport):
+        impact = report.impact
+        s = report.scenario
+        detail = s.new_name or s.signature or s.return_type or s.specifier
+        action = s.kind.value.replace("_", " ")
+        title = f"{action}: {report.target}" + (f" -> {detail}" if detail else "")
+    else:
+        impact = report
+        if report.changes:
+            title = f"{report.changes.base.label} -> {report.changes.head.label}"
+        else:
+            title = ", ".join(report.targets)
+    return AnalysisSummary(
+        id=report.analysis_id,
+        kind="simulation" if isinstance(report, SimulationReport) else "impact",
+        created_at=created_at,
+        title=title[:300],
+        score=impact.risk.score if impact.risk else 0,
+        category=impact.risk.category if impact.risk else RiskCategory.LOW,
+        affected=len(impact.affected),
+        tests=len(impact.tests),
+        breaking=sum(not e.in_target for e in report.errors)
+        if isinstance(report, SimulationReport)
+        else None,
+    )
 
 
 def _now() -> str:
