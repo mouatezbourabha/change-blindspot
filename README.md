@@ -15,13 +15,14 @@ cannot resolve instead of guessing.
 | 2. Dependencies and graph | **Done** |
 | 3. Git changes and impact analysis | **Done** |
 | 4. Counterfactual simulation and risk | **Done** |
-| 5. AI explanations and test recommendations | Not started |
+| 5. AI explanations and test recommendations | **Done**, explanations not yet tried with the real API |
 | 6. MCP server for Claude Code | Not started |
 | 7. Dashboard and demonstration | Not started |
 
 Today the tool compares two versions symbol by symbol and explains what the change may affect, tests
-included. It also predicts what a change would break before you write it, and scores the risk. It does
-not yet talk to Claude, nor have a dashboard.
+included. It also predicts what a change would break before you write it, scores the
+risk and recommends tests. Claude can explain the result, if you ask. There is no MCP server nor dashboard
+yet.
 
 ## Install
 
@@ -31,6 +32,12 @@ You need [uv](https://docs.astral.sh/uv/), Git, Node.js 22.13 or later, and a co
 uv sync
 npm ci --ignore-scripts --prefix src/change_blindspot/parser/extractor
 uv run python -m change_blindspot doctor
+```
+
+For explanations by Claude, which are optional:
+
+```
+npm ci --ignore-scripts --prefix src/change_blindspot/ai/client
 ```
 
 ## Use
@@ -71,6 +78,24 @@ that changed.
 | `--json FILE` | Write the full result (`-` for stdout) |
 
 `impact PATH SYMBOL` answers the same question before you change anything.
+
+### Explanations by Claude
+
+Add `--explain` to `impact` or `simulate`. Everything else works without it, and without an account.
+
+```
+uv run python -m change_blindspot impact PATH --show-context
+uv run python -m change_blindspot impact PATH --explain
+```
+
+`--show-context` prints what would be sent, and sends nothing. `--anonymous` replaces names and paths with
+placeholders. `--language French` and `--model MODEL` do what they say. The default model is
+`claude-opus-5-5`.
+
+Requests are billed to your Claude Console organization. Either sign in with Anthropic's command line
+tool (`ant auth login`), or create a key in the Console and set `ANTHROPIC_API_KEY`. Set it in the terminal
+where you run this tool rather than for your whole account: Claude Code reads the same variable, and would
+bill it too. Never write a key in a file of this project.
 
 `SYMBOL` is an identifier, a file, or the end of a name: `Order.markPaid` or just `markPaid`. `deps`
 shows what uses it, with the file and line that prove it. Add `--direction outgoing` for what it uses,

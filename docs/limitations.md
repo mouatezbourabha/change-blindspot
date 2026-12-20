@@ -2,7 +2,7 @@
 
 ## Not implemented yet
 
-AI, MCP and the dashboard. See the status table in the README.
+MCP and the dashboard. See the status table in the README.
 
 ## Static analysis
 
@@ -41,6 +41,13 @@ AI, MCP and the dashboard. See the status table in the README.
 - One change at a time, in the working tree only.
 - The risk score is not calibrated on real defects. Compare scores within a repository, not across them.
 - Test coverage is static: it tells whether a test can reach a symbol, not whether it checks it.
+
+## Explanations and tests
+
+- Explanations have been tested with the real SDK against a local server that imitates the Claude API. They
+  have **not** been tried with the real API: the quality of the answers is unknown.
+- Verification covers references, not reasoning. Invented names written without quotation marks can pass.
+- Suggested cases are ideas derived from declarations. They do not know what the code is meant to do.
 
 ## Files
 

@@ -1,6 +1,6 @@
 # Security and privacy
 
-Nothing leaves the machine: the tool makes no network request.
+Nothing leaves the machine unless you use `--explain`. Without it, the tool makes no network request.
 
 | Risk | Protection |
 |---|---|
@@ -14,6 +14,25 @@ Nothing leaves the machine: the tool makes no network request.
 | Planted binaries | A `node` or `git` executable found inside the repository is refused |
 | Hostile environment | `NODE_OPTIONS` and other variables are not passed on |
 | Scanning too much | Drive roots and the home directory are refused; file count, file size and time are limited |
+
+## What `--explain` sends
+
+One request to the Claude API, with the facts that `--show-context` prints and fixed instructions.
+
+| | Default | `--anonymous` |
+|---|---|---|
+| Source code | Never | Never |
+| Symbol names, test titles, relative paths, lines | Yes | Replaced by `symbol_1`, `file_2` |
+| Signatures, compiler messages | Yes | No |
+| Relations, depths, risk points | Yes | Yes |
+| Absolute paths, file hashes, user name | Never | Never |
+
+Text that looks like a secret, an e-mail address, a URL or a string literal is hidden, on a best effort basis:
+check `--show-context` if names in your project are confidential. At most 60 facts are sent.
+
+Credentials are read by Anthropic's SDK from the environment or its own sign-in. The tool never prints,
+stores or logs them. Names from the repository are presented to Claude as data, and Claude has no tool: the
+worst that a hostile name can do is to spoil the text of an explanation.
 
 ## What a result contains
 

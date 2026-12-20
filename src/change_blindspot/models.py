@@ -6,10 +6,11 @@ Lines are 1-based and inclusive. Paths are relative to the repository root and u
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 class Model(BaseModel):
@@ -462,6 +463,44 @@ class RiskConfig(Model):
     critical_from: int = 75
 
 
+class ExistingTest(Model):
+    id: str
+    """A test case, or a test file when its set-up code is what reaches the target."""
+    file: str
+    line: int
+    """Where the test uses what leads to the target."""
+    status: Status
+    depth: int
+    covers: tuple[str, ...]
+    reason: str
+
+
+class MissingTest(Model):
+    symbol: str
+    file: str
+    line: int
+    reason: str
+
+
+class SuggestedCase(Model):
+    """An idea for a test, derived from a declaration by a fixed rule."""
+
+    symbol: str
+    title: str
+    reason: str
+    evidence: str
+
+
+class Recommendations(Model):
+    files: tuple[str, ...]
+    """Test files to run, most relevant first."""
+    existing: tuple[ExistingTest, ...]
+    missing: tuple[MissingTest, ...]
+    scenarios: tuple[SuggestedCase, ...]
+    omitted: int = 0
+    """Missing tests left out of the list."""
+
+
 class ImpactStats(Model):
     targets: int
     direct: int
@@ -540,6 +579,7 @@ class ImpactReport(Model):
     truncated: bool
     warnings: tuple[ScanWarning, ...]
     risk: RiskReport | None = None
+    tests_advice: Recommendations | None = None
 
 
 class SimulationReport(Model):
@@ -560,3 +600,79 @@ class SimulationReport(Model):
     baseline_errors: int
     """Errors that exist without the change. Packages that are not installed cause many."""
     limitations: tuple[str, ...]
+
+
+# --- Explanation ---
+
+
+class Privacy(StrEnum):
+    NAMES = "names"
+    """Names, paths, signatures and compiler messages. Never source code."""
+    ANONYMOUS = "anonymous"
+    """Placeholders instead of names and paths, without signatures or messages."""
+
+
+class AIConfig(Model):
+    model: str = Field(default="claude-opus-5-5", pattern=r"^[A-Za-z0-9._@:-]{1,100}$")
+    effort: Literal["low", "medium", "high"] = "medium"
+    privacy: Privacy = Privacy.NAMES
+    language: str = Field(default="English", pattern=r"^[^\W\d_][\w -]{1,30}$")
+    max_evidence: int = Field(default=60, ge=1, le=300)
+    max_output_tokens: int = Field(default=16_000, ge=1_000, le=20_000)
+    timeout_seconds: float = Field(default=180, gt=0)
+    max_retries: int = Field(default=2, ge=0, le=5)
+
+
+class EvidenceItem(Model):
+    """One fact established by the engine. The only things Claude is told."""
+
+    id: str
+    kind: str
+    status: str
+    text: str
+
+
+class ExplanationContext(Model):
+    """Everything that is sent, apart from fixed instructions."""
+
+    privacy: Privacy
+    overview: dict[str, str | int]
+    evidence: tuple[EvidenceItem, ...]
+    omitted: dict[str, int]
+    """Facts left out to keep the request small, by kind."""
+
+
+class Statement(Model):
+    text: str
+    basis: Literal["evidence", "hypothesis"]
+    evidence: tuple[str, ...]
+    """Identifiers of the facts that support it."""
+
+
+class Explanation(Model):
+    summary: tuple[Statement, ...]
+    important_paths: tuple[Statement, ...]
+    architecture: tuple[Statement, ...]
+    uncertainty: tuple[Statement, ...]
+    tests: tuple[Statement, ...]
+    steps: tuple[Statement, ...]
+    """A safe order in which to make the change."""
+
+
+class RejectedStatement(Model):
+    text: str
+    reason: str
+
+
+class ExplanationResult(Model):
+    available: bool
+    reason: str | None = None
+    """Why there is no explanation, as a stable code."""
+    message: str | None = None
+    explanation: Explanation | None = None
+    rejected: tuple[RejectedStatement, ...] = ()
+    """Statements removed because they mention something the engine did not establish."""
+    context: ExplanationContext
+    model: str | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0

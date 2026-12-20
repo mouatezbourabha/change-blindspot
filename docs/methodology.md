@@ -106,6 +106,30 @@ have not been calibrated.
 which cannot be tested. Categories start at 25 (moderate), 50 (high) and 75 (critical). `RiskConfig` changes
 every weight and threshold. Each factor comes with its evidence, and the report lists what it does not know.
 
+## Recommended tests
+
+These come from fixed rules, not from Claude.
+
+- **To run**: tests that reach a target, confirmed ones first, then the nearest.
+- **Not covered**: functions and classes that no test reaches, or only through a call decided at run time.
+- **Cases worth testing**: optional, rest and array parameters; results that may be `undefined` or `null`;
+  asynchronous functions that may reject; implementations of a changed member; code that changed behind the
+  same signature; and, after a simulation, uses that the compiler accepts.
+
+## Verification of explanations
+
+| Check | Effect |
+|---|---|
+| The answer does not follow the schema, is cut short or is a refusal | No explanation, with the reason |
+| A statement cites a fact that does not exist | Removed |
+| It names a file or a line absent from the facts | Removed |
+| It quotes a name absent from the facts, while claiming to be supported | Removed |
+| It claims that something was run | Removed |
+| It claims support without citing a fact | Relabelled as a hypothesis |
+
+Removed statements are counted and explained in the output. These checks catch invented references. They
+do not tell whether the reasoning is right.
+
 ## Import status
 
 | Status | Meaning |

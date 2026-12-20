@@ -1,0 +1,8 @@
+{
+  "name": "change-blindspot-ai-client",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sends one analysis summary to the Claude API with the official SDK.",
+  "engines": { "node": ">=22.13" },
+  "dependencies": { "@anthropic-ai/sdk": "1.23.0" }
+}

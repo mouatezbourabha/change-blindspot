@@ -9,9 +9,10 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from . import __version__, log
+from .ai import build_context, explain
 from .engine import (
     analyze_changes,
     analyze_symbols,
@@ -22,11 +23,15 @@ from .engine import (
 from .errors import BlindspotError
 from .graph import DependencyGraph
 from .models import (
+    AIConfig,
     ChangeSet,
     CompileError,
     Dependency,
     Direction,
+    Explanation,
     ImpactReport,
+    Privacy,
+    Recommendations,
     RiskConfig,
     RiskReport,
     ScanConfig,
@@ -115,6 +120,14 @@ def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
         metavar="PATTERN",
         help="modules where a defect is costly; repeatable",
     )
+    ai = parser.add_argument_group("explanation by Claude (sends a summary to the Claude API)")
+    ai.add_argument("--explain", action="store_true", help="add an explanation written by Claude")
+    ai.add_argument(
+        "--show-context", action="store_true", help="print what --explain would send, and stop"
+    )
+    ai.add_argument("--anonymous", action="store_true", help="send placeholders, not names")
+    ai.add_argument("--language", default="English")
+    ai.add_argument("--model", default=AIConfig().model)
 
 
 def _positive(text: str) -> int:
@@ -270,8 +283,7 @@ def _impact(args: argparse.Namespace) -> None:
             limits=limits,
             risk=_risk(args),
         )
-    if not _write_json(report, args.json):
-        print("\n".join(_impact_lines(report)))
+    _show(report, _impact_lines(report), args)
 
 
 def _risk(args: argparse.Namespace) -> RiskConfig:
@@ -302,8 +314,75 @@ def _simulate(args: argparse.Namespace) -> None:
         limits=TraversalLimits(max_depth=args.depth),
         risk=_risk(args),
     )
+    _show(report, _simulation_lines(report), args)
+
+
+def _show(
+    report: ImpactReport | SimulationReport, lines: list[str], args: argparse.Namespace
+) -> None:
+    """Print a report, then its explanation if asked. Nothing is sent without ``--explain``."""
+    try:
+        config = AIConfig(
+            model=args.model,
+            language=args.language,
+            privacy=Privacy.ANONYMOUS if args.anonymous else Privacy.NAMES,
+        )
+    except ValidationError as error:
+        raise BlindspotError("Invalid --model or --language.") from error
+    if args.show_context:
+        print(build_context(report, config)[0].model_dump_json(indent=2))
+        return
     if not _write_json(report, args.json):
-        print("\n".join(_simulation_lines(report)))
+        print("\n".join(lines))
+    if not args.explain:
+        return
+    result = explain(report, config)
+    # stdout may be carrying JSON.
+    output = sys.stderr if args.json == "-" else sys.stdout
+    if not result.explanation:
+        print(f"\nNo explanation: {result.message}", file=output)
+        return
+    print("\n".join(_explanation_lines(result.explanation)), file=output)
+    if result.rejected:
+        print(f"\nRemoved after verification ({len(result.rejected)})", file=output)
+        for r in result.rejected:
+            print(f"  - {r.reason}", file=output)
+    print(
+        f"\nWritten by {result.model} from {len(result.context.evidence)} facts "
+        f"({result.input_tokens} tokens in, {result.output_tokens} out). References were checked, "
+        "the reasoning was not.",
+        file=output,
+    )
+
+
+def _explanation_lines(explanation: Explanation) -> list[str]:
+    out: list[str] = []
+    for title, statements in (
+        ("Summary", explanation.summary),
+        ("Important paths", explanation.important_paths),
+        ("Architecture", explanation.architecture),
+        ("Uncertainty", explanation.uncertainty),
+        ("Tests", explanation.tests),
+        ("Suggested order", explanation.steps),
+    ):
+        if statements:
+            out += ["", f"{title}, by Claude"]
+        for s in statements:
+            support = ", ".join(s.evidence) if s.basis == "evidence" else "hypothesis"
+            out.append(f"  - {s.text} [{support}]")
+    return out
+
+
+def _advice_lines(advice: Recommendations) -> list[str]:
+    out: list[str] = []
+    if advice.missing:
+        out += ["", f"Not covered by a test ({len(advice.missing) + advice.omitted})"]
+        out += [f"  {m.symbol}  {m.reason}" for m in advice.missing[:MAX_LISTED]]
+    if advice.scenarios:
+        out += ["", f"Cases worth testing ({len(advice.scenarios)})"]
+        for s in advice.scenarios[:MAX_LISTED]:
+            out += [f"  - {s.title}", f"      {s.reason} ({s.evidence})"]
+    return out
 
 
 def _simulation_lines(report: SimulationReport) -> list[str]:
@@ -385,6 +464,8 @@ def _impact_lines(report: ImpactReport) -> list[str]:
                 if shown
             )
             out += [f"  [{a.depth}] {a.id}{notes}", f"        {a.explanation}"]
+    if report.tests_advice:
+        out += _advice_lines(report.tests_advice)
     if report.possible_callers:
         count = len(report.possible_callers)
         out += ["", f"Unresolved calls with the name of a target ({count})"]

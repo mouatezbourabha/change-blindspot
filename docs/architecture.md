@@ -20,6 +20,11 @@ graph/       DependencyGraph(scan): lookup, traversal, paths, cycles
 analyzer/    compare(before, after) -> ChangeSet, analyze(...) -> ImpactReport
 simulator/   simulate(scan, graph, scenario) -> SimulationReport
 risk/        assess(impact, graphs, config) -> RiskReport
+recommender/ recommend_tests(impact, graphs, simulation) -> Recommendations
+   |
+   v
+ai/          explain(report) -> ExplanationResult, optional
+  client/    Node.js   official Anthropic SDK
    |
    v
 cli.py       (later: MCP server and local HTTP API, on the same functions)
@@ -51,6 +56,13 @@ adds what the compiler cannot see: code that still compiles, but depends on what
 
 **Text supplied by the user is parsed before use.** A name, a type or a signature must be exactly that, so
 that an edit cannot insert other code.
+
+**Claude receives numbered facts and must cite them.** It sees neither source code nor the repository. Its
+answer follows a schema, where each statement is either supported by facts or labelled a hypothesis. The
+engine then removes any statement that names a file, line, symbol or fact it did not provide.
+
+**The JavaScript SDK of Anthropic, not the Python one.** The Python SDK depends on an unsigned native module
+that Windows Smart App Control blocks. The JavaScript SDK has none, and Node.js is already required.
 
 **Changes are compared as symbols, not lines.** Each symbol has a fingerprint of its tokens, without
 comments, layout or nested symbols. Moving or reformatting code is therefore not a change, and a changed

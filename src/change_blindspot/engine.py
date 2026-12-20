@@ -19,7 +19,6 @@ from .graph import DependencyGraph
 from .log import event
 from .models import (
     ChangeSet,
-    CompileError,
     ImpactReport,
     RiskConfig,
     ScanConfig,
@@ -34,6 +33,7 @@ from .models import (
     Version,
 )
 from .parser import Overlay, extract
+from .recommender import recommend_tests
 from .risk import assess
 from .scanner import (
     Discovery,
@@ -129,7 +129,7 @@ def analyze_changes(
         base=AnalyzedVersion(base_graph, found.before.fingerprint),
         warnings=found.after.warnings,
     )
-    return _with_risk(report, [head_graph, base_graph], risk)
+    return _complete(report, [head_graph, base_graph], risk)
 
 
 def analyze_symbols(
@@ -150,7 +150,7 @@ def analyze_symbols(
         limits or TraversalLimits(),
         warnings=scan.warnings,
     )
-    return _with_risk(report, [graph], risk)
+    return _complete(report, [graph], risk)
 
 
 def simulate_change(
@@ -166,18 +166,23 @@ def simulate_change(
     scan = scan_repository(path, config)
     graph = DependencyGraph(scan)
     report = simulate(scan, graph, scenario, limits or TraversalLimits(), config.timeout_seconds)
-    impact = _with_risk(report.impact, [graph], risk, report.errors)
-    return report.model_copy(update={"impact": impact})
+    return report.model_copy(update={"impact": _complete(report.impact, [graph], risk, report)})
 
 
-def _with_risk(
+def _complete(
     report: ImpactReport,
     graphs: list[DependencyGraph],
     config: RiskConfig | None,
-    errors: tuple[CompileError, ...] | None = None,
+    simulation: SimulationReport | None = None,
 ) -> ImpactReport:
-    assessment = assess(report, graphs, config or RiskConfig(), errors)
-    return report.model_copy(update={"risk": assessment})
+    """Add what is derived from the impact: the risk and the tests."""
+    errors = simulation.errors if simulation else None
+    return report.model_copy(
+        update={
+            "risk": assess(report, graphs, config or RiskConfig(), errors),
+            "tests_advice": recommend_tests(report, graphs, simulation),
+        }
+    )
 
 
 def _changed_configuration(old: CommitTree, new: FileTree) -> list[str]:
