@@ -156,6 +156,34 @@
     }
    }
   },
+  "/api/example": {
+   "post": {
+    "summary": "Open Example",
+    "operationId": "open_example_api_example_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Settings"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Bad Request",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/overview": {
    "get": {
     "summary": "Get Overview",

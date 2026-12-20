@@ -24,7 +24,7 @@ const chooseLanguage = (choice: string) => {
 
 function Section({ id, title, note, children }: { id?: string; title: string; note: string; children: React.ReactNode }) {
   return (
-    <section id={id} className="grid gap-x-10 gap-y-4 border-t border-line py-7 lg:grid-cols-[240px_minmax(0,560px)]">
+    <section id={id} className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-4 border-t border-line py-7 lg:grid-cols-[240px_minmax(0,560px)]">
       <div>
         <h2>{title}</h2>
         <p className="mt-1 text-sm text-quiet">{note}</p>

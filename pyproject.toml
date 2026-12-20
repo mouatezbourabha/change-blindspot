@@ -42,7 +42,7 @@ addopts = "-q --strict-markers"
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
-extend-exclude = ["tests/fixtures"]
+extend-exclude = ["tests/fixtures", "src/change_blindspot/example"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "RUF"]
@@ -53,6 +53,7 @@ select = ["E", "F", "I", "B", "UP", "S", "RUF"]
 
 [tool.pyright]
 include = ["src"]
+exclude = ["src/change_blindspot/example"]
 typeCheckingMode = "strict"
 reportUnusedFunction = false  # Routes are registered by their decorator.
 venvPath = "."

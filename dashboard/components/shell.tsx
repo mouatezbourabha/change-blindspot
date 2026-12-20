@@ -1,8 +1,8 @@
 "use client";
 
-import { Clock, FlaskConical, FolderOpen, FolderTree, GitCompareArrows, LayoutList, Moon, Settings2, Sun } from "lucide-react";
+import { BookOpen, Clock, FlaskConical, FolderOpen, FolderTree, GitCompareArrows, LayoutList, Moon, Settings2, Sun } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { OpenRepository } from "@/components/open-repository";
 import { RepositoryProvider } from "@/components/repository";
@@ -51,6 +51,7 @@ function ThemeToggle() {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  const router = useRouter();
   const [choosing, setChoosing] = useState(false);
   // The pages are built in English. The language is known here, before anything is loaded.
   const [ready, setReady] = useState(false);
@@ -88,6 +89,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <OpenRepository
                     onOpened={() => {
                       setChoosing(false);
+                      router.push("/"); // A report of the previous repository means nothing here.
                       reload();
                     }}
                   />
@@ -105,7 +107,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       href={href}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-md px-2 text-sm text-quiet hover:text-ink max-md:flex-col max-md:gap-1 max-md:py-2 max-md:text-[11px] md:h-8",
+                        "flex items-center gap-2.5 rounded-md px-2 text-sm text-quiet hover:text-ink max-md:min-w-0 max-md:flex-1 max-md:flex-col max-md:gap-1 max-md:px-0.5 max-md:py-2 max-md:text-center max-md:text-[10.5px] max-md:leading-tight md:h-8",
                         active && "font-medium text-ink md:bg-raised",
                       )}
                     >
@@ -116,7 +118,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 })}
               </nav>
               <div className="ml-auto flex items-center gap-1 md:mt-auto md:ml-0 md:flex-col md:items-stretch md:gap-3">
-                <ThemeToggle />
+                <div className="flex items-center md:flex-col md:items-stretch">
+                  <Link
+                    href="/guide/"
+                    aria-current={path.startsWith("/guide") ? "page" : undefined}
+                    className={cn(
+                      "flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-quiet hover:text-ink",
+                      path.startsWith("/guide") && "font-medium text-ink md:bg-raised",
+                    )}
+                  >
+                    <BookOpen className={cn("size-4", path.startsWith("/guide") && "text-origin")} strokeWidth={1.6} />
+                    <span className="max-md:sr-only">{t("Guide")}</span>
+                  </Link>
+                  <ThemeToggle />
+                </div>
                 <div className="border-line md:border-t md:pt-3">
                   <Signature />
                 </div>
@@ -127,7 +142,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <Failure error={error} retry={reload} />
               ) : !settings ? (
                 <Loading label={t("Starting")} />
-              ) : repository || path.startsWith("/settings") ? (
+              ) : repository || path.startsWith("/settings") || path.startsWith("/guide") ? (
                 // A new repository means new data everywhere.
                 <div key={repository}>{children}</div>
               ) : (
@@ -137,6 +152,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     {t("Change Blindspot reads a Python, TypeScript or JavaScript project on this computer and shows what a change can affect, before you make it.")}
                   </p>
                   <OpenRepository onOpened={reload} />
+                  <p className="mt-8 text-quiet">
+                    {t("First time here?")}{" "}
+                    <Link href="/guide/" className="text-ink underline underline-offset-4">{t("Read the guide and try an example")}</Link>
+                  </p>
                 </div>
               )}
             </main>

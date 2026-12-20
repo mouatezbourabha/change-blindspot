@@ -28,7 +28,8 @@ uv run python -m change_blindspot doctor
 uv run python -m change_blindspot dashboard CHEMIN_DU_PROJET
 ```
 
-Il s'ouvre dans le navigateur, en français si ton navigateur l'est. La langue se change dans les réglages.
+**Première fois ?** Clique sur **Guide** dans le menu : il explique l'outil et lance un exemple tout prêt.
+Le tableau de bord s'ouvre dans le navigateur, en français si ton navigateur l'est. La langue se change dans les réglages.
 
 ## Le terminal
 

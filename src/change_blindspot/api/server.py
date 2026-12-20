@@ -58,6 +58,7 @@ from .contracts import (
 from .settings import Settings, SettingsFile
 
 HEADER = "x-blindspot"
+EXAMPLE = Path(__file__).parents[1] / "example"  # The project of the guide.
 LANGUAGE_HEADER = "x-blindspot-language"
 PAGE_DATA = re.compile(r"(__next\.[^/]+)\.__PAGE__")
 MAX_RECENT = 8
@@ -214,7 +215,14 @@ def create_app(
 
     @app.post("/api/repository")
     def open_repository(request: OpenRepository) -> Settings:
-        root = str(resolve_repository(request.path))
+        return choose(request.path)
+
+    @app.post("/api/example")
+    def open_example() -> Settings:
+        return choose(str(EXAMPLE))
+
+    def choose(path: str) -> Settings:
+        root = str(resolve_repository(path))
         with lock:
             settings = files.load()
             recent = tuple(dict.fromkeys([root, *settings.recent]))[:MAX_RECENT]

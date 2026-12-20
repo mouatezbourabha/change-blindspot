@@ -236,3 +236,19 @@ def test_a_crash_of_the_server_is_explained(data, sample, monkeypatch):
     assert response.status_code == 500
     assert response.json()["detail"].startswith("Le serveur local a rencontré un problème")
     assert "boom" in (data / "crash.log").read_text("utf-8")
+
+
+def test_the_example_gives_what_the_guide_says(client):
+    """The page of the guide (dashboard/app/guide) shows this result."""
+    assert client.post("/api/example").json()["repository"].endswith("example")
+    scenario = {
+        "kind": "signature",
+        "target": "shop/prices.py#final_price",
+        "signature": "(price: float, country: str) -> float",
+    }
+    report = client.post("/api/simulate", json=scenario).json()
+    impact = report["impact"]
+    assert {e["file"] for e in report["errors"]} == {"shop/cart.py", "shop/invoice.py"}
+    affected = {a["id"] for a in impact["affected"]}
+    assert "shop/checkout.py#checkout" in affected
+    assert impact["tests"] == ["tests/test_cart.py#test:test_cart_total"]

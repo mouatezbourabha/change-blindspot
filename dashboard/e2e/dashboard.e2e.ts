@@ -64,6 +64,13 @@ const heading = () => page.getByRole("heading", { level: 1 });
 
 test("opens a repository, and refuses a folder that does not exist", async () => {
   await page.goto(home);
+  // Someone new finds the guide, and its example works without a project.
+  await page.getByRole("link", { name: "Read the guide and try an example" }).click();
+  await page.getByRole("heading", { name: "Know what a change breaks, before you make it" }).waitFor();
+  await page.getByRole("button", { name: "Run this example for real" }).click();
+  await page.getByText("2 places in 2 files would no longer compile.").waitFor();
+  await page.locator(".react-flow__node").first().waitFor();
+  await page.getByRole("button", { name: "example" }).click();
   await page.getByLabel("Folder").fill(join(work, "nowhere"));
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Repository not found" }).waitFor();
@@ -163,7 +170,8 @@ test("works on a phone, in light, without overflow", async () => {
     await heading().first().waitFor();
     await page.waitForLoadState("networkidle");
     const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-    assert.ok(extra <= 0, `${name} overflows by ${extra}px`);
+    const wide = extra > 0 && (await page.evaluate(() => [...document.querySelectorAll("main *")].filter((e) => e.getBoundingClientRect().right > innerWidth).map((e) => `${e.tagName} ${(e.textContent ?? "").slice(0, 60)}`).slice(-3).join(" | ")));
+    assert.ok(extra <= 0, `${name} overflows by ${extra}px: ${wide}`);
     await shot(`phone-${name.toLowerCase()}`);
   }
 });
@@ -196,6 +204,12 @@ test("speaks French, and analyses Python", async () => {
   await page.getByText('Argument manquant pour le paramètre "rate"').first().waitFor();
   await page.locator(".react-flow__node").first().waitFor();
   await shot("french-python");
+  await page.getByRole("link", { name: "Guide" }).click();
+  await page.getByRole("heading", { name: "Savoir ce qu'un changement casse, avant de le faire" }).waitFor();
+  await page.screenshot({ path: join(shots, "guide.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the guide overflows");
+  await page.screenshot({ path: join(shots, "phone-guide.png"), fullPage: true });
 });
 
 test("nothing failed in the console, and nothing left the machine", () => {
