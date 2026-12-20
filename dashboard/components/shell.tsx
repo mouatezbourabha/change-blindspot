@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { OpenRepository } from "@/components/open-repository";
 import { RepositoryProvider } from "@/components/repository";
+import { Signature } from "@/components/signature";
 import { Failure, Loading } from "@/components/states";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -114,8 +115,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   );
                 })}
               </nav>
-              <div className="ml-auto md:mt-auto md:ml-0">
+              <div className="ml-auto flex items-center gap-1 md:mt-auto md:ml-0 md:flex-col md:items-stretch md:gap-3">
                 <ThemeToggle />
+                <div className="border-line md:border-t md:pt-3">
+                  <Signature />
+                </div>
               </div>
             </aside>
             <main className="min-w-0 px-4 pt-6 pb-24 md:px-8 md:pt-7 md:pb-12">

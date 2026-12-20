@@ -71,6 +71,8 @@ test("opens a repository, and refuses a folder that does not exist", async () =>
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await page.getByRole("heading", { name: "shop" }).waitFor();
   await page.getByText("2 files import each other").waitFor();
+  const logo = page.getByRole("link", { name: "Made by Mouatez Bourabha" }).locator("img");
+  assert.ok(await logo.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), "the signature is shown");
   await shot("overview");
   problems.length = 0; // The refusal above is logged by the browser.
 });

@@ -16,6 +16,8 @@ export const FRENCH: Record<string, string> = {
   "Change Blindspot reads a Python, TypeScript or JavaScript project on this computer and shows what a change can affect, before you make it.":
     "Change Blindspot lit un projet Python, TypeScript ou JavaScript de cet ordinateur et montre ce qu'un changement peut toucher, avant que tu le fasses.",
   "Light theme": "Thème clair",
+  "Made by": "Créé par",
+  "Made by {0}, opens the portfolio": "Créé par {0}, ouvre le portfolio",
   "Dark theme": "Thème sombre",
   Folder: "Dossier",
   Open: "Ouvrir",
