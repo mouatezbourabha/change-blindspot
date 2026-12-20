@@ -9,7 +9,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class Model(BaseModel):
@@ -41,6 +41,8 @@ class SymbolKind(StrEnum):
     ENUM = "enum"
     NAMESPACE = "namespace"
     VARIABLE = "variable"
+    TEST = "test"
+    """A test case, named after its suites and title."""
 
 
 class TypeSource(StrEnum):
@@ -143,6 +145,63 @@ class Export(Model):
     type_only: bool = False
 
 
+class Relation(StrEnum):
+    CONTAINS = "contains"
+    """A file contains a symbol, a class contains a method."""
+    IMPORTS = "imports"
+    REEXPORTS = "reexports"
+    CALLS = "calls"
+    INSTANTIATES = "instantiates"
+    RENDERS = "renders"
+    """Used as a JSX component."""
+    REFERENCES = "references"
+    """Used as a value without being called, such as a callback or a constant."""
+    USES_TYPE = "uses_type"
+    EXTENDS = "extends"
+    IMPLEMENTS = "implements"
+    OVERRIDES = "overrides"
+    """A member redefines or implements the same member of a base type."""
+
+
+class Status(StrEnum):
+    CONFIRMED = "confirmed"
+    """Established by the compiler."""
+    POTENTIAL = "potential"
+    """Possible according to types, decided at run time."""
+
+
+class Detection(StrEnum):
+    SYNTAX = "syntax"
+    MODULE_RESOLUTION = "module_resolution"
+    TYPE_CHECKER = "type_checker"
+    DISPATCH = "dispatch"
+    """A call to a base member may run any member that overrides it."""
+
+
+class Dependency(Model):
+    """``source`` depends on ``target``. Either may be a symbol identifier or a file path."""
+
+    source: str
+    target: str
+    relation: Relation
+    file: str
+    """Where the dependency is written: always the file of ``source``."""
+    lines: tuple[int, ...]
+    status: Status = Status.CONFIRMED
+    detection: Detection = Detection.TYPE_CHECKER
+    type_only: bool = False
+    """Erased at compilation. Only set on imports between files."""
+
+
+class UnresolvedCall(Model):
+    source: str
+    name: str | None
+    """The called name, when it is written in the source."""
+    reason: str
+    file: str
+    line: int
+
+
 class ParseError(Model):
     line: int
     message: str
@@ -189,6 +248,9 @@ class ScanStats(Model):
     imports: int
     imports_by_status: dict[str, int]
     exports: int
+    dependencies: int
+    dependencies_by_relation: dict[str, int]
+    unresolved_calls: int
     skipped: int
 
 
@@ -201,6 +263,8 @@ class ScanResult(Model):
     symbols: tuple[Symbol, ...]
     imports: tuple[Import, ...]
     exports: tuple[Export, ...]
+    dependencies: tuple[Dependency, ...]
+    unresolved_calls: tuple[UnresolvedCall, ...]
     skipped: tuple[SkippedPath, ...]
     warnings: tuple[ScanWarning, ...]
     stats: ScanStats
@@ -208,3 +272,41 @@ class ScanResult(Model):
     @property
     def unresolved_imports(self) -> tuple[Import, ...]:
         return tuple(i for i in self.imports if i.status is ImportStatus.UNRESOLVED)
+
+
+class Direction(StrEnum):
+    INCOMING = "incoming"
+    """What depends on the target."""
+    OUTGOING = "outgoing"
+    """What the target depends on."""
+
+
+class TraversalLimits(Model):
+    max_depth: int = Field(default=10, ge=1)
+    max_results: int = Field(default=1_000, ge=1)
+
+
+class Reached(Model):
+    """A component reached from the target, with the evidence that links them."""
+
+    id: str
+    depth: int
+    status: Status
+    """``confirmed`` when every step of ``path`` is."""
+    path: tuple[Dependency, ...]
+    """One shortest chain of dependencies, starting at the target."""
+
+
+class Traversal(Model):
+    target: str
+    direction: Direction
+    reached: tuple[Reached, ...]
+    truncated: bool
+    """True when a limit stopped the traversal, so that results are missing."""
+
+
+class Cycle(Model):
+    files: tuple[str, ...]
+    """Every file that can reach every other one."""
+    example: tuple[Dependency, ...]
+    """One closed chain of imports among them."""

@@ -12,15 +12,15 @@ cannot resolve instead of guessing.
 | Milestone | State |
 |---|---|
 | 1. Scanner and symbols | **Done** |
-| 2. Dependencies and graph | Not started |
+| 2. Dependencies and graph | **Done** |
 | 3. Git changes and impact analysis | Not started |
 | 4. Counterfactual simulation and risk | Not started |
 | 5. AI explanations and test recommendations | Not started |
 | 6. MCP server for Claude Code | Not started |
 | 7. Dashboard and demonstration | Not started |
 
-Today the tool scans a repository and lists its symbols, imports and exports. It does not yet
-compute impacts.
+Today the tool lists the symbols of a repository, finds who uses what, and answers questions about
+the resulting graph. It does not yet read Git changes or score risks.
 
 ## Install
 
@@ -36,7 +36,15 @@ uv run python -m change_blindspot doctor
 
 ```
 uv run python -m change_blindspot scan PATH
+uv run python -m change_blindspot deps PATH SYMBOL
+uv run python -m change_blindspot cycles PATH
 ```
+
+`SYMBOL` is an identifier, a file, or the end of a name: `Order.markPaid` or just `markPaid`. `deps`
+shows what uses it, with the file and line that prove it. Add `--direction outgoing` for what it uses,
+or `--depth 1` for direct links only.
+
+Options of `scan`:
 
 | Option | Effect |
 |---|---|
@@ -48,11 +56,11 @@ uv run python -m change_blindspot scan PATH
 Try it on the sample repository:
 
 ```
-uv run python -m change_blindspot scan tests/fixtures/sample-shop --symbols
+uv run python -m change_blindspot deps tests/fixtures/sample-shop computeTax
 ```
 
-It reports 15 files, 43 symbols and 29 imports, two of them deliberately unresolved. The full
-expected result, written by hand, is in [tests/fixtures/expected](tests/fixtures/expected).
+It finds six dependents, up to the test three calls away. The expected symbols, imports and
+dependencies of the whole sample are in [tests/fixtures/expected](tests/fixtures/expected).
 
 ## Develop
 
@@ -61,9 +69,11 @@ uv run python -m pytest
 uv run ruff check .
 npx pyright@1
 uv run python scripts/crosscheck.py PATH
+node scripts/crosscheck-references.cjs scan.json
 ```
 
-`crosscheck.py` compares the engine with Tree-sitter, an independent parser, on any repository.
+The two last commands check the engine on any repository: declarations against Tree-sitter, and
+references against the "find all references" feature of TypeScript.
 
 ## Read more
 

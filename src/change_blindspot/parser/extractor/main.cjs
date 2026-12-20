@@ -5,6 +5,9 @@ const ts = require("typescript");
 const { createRepository } = require("./host.cjs");
 const { createPackageIndex, extractImports } = require("./imports.cjs");
 const { groupByProject } = require("./projects.cjs");
+const {
+  declarationKey, extractReferences, linkReferences,
+} = require("./references.cjs");
 const { extractSymbols } = require("./symbols.cjs");
 
 function main() {
@@ -12,6 +15,7 @@ function main() {
   const repo = createRepository(request.root, request.files);
   const isDeclared = createPackageIndex(repo);
   const files = [];
+  const declarations = new Map();
   const warnings = [];
   const warn = (code, message) => warnings.push({ code, message });
 
@@ -29,7 +33,12 @@ function main() {
         warn("not_parsed", `${path}: the compiler could not load this file.`);
         continue;
       }
-      const { symbols, exports } = extractSymbols(sf, checker);
+      const { symbols, exports, nodes } = extractSymbols(sf, checker);
+      const imports = extractImports(sf, path, { repo, program, host, cache, isDeclared });
+      const { references, unresolved } = extractReferences(sf, checker, repo, nodes, imports);
+      for (const [node, symbol] of nodes) {
+        declarations.set(declarationKey(path, node), { id: `${path}#${symbol.id}` });
+      }
       files.push({
         path,
         tsconfig: group.tsconfig,
@@ -42,10 +51,19 @@ function main() {
           parent_id: parent?.id ?? null,
           return_type: s.return_type ? repo.scrub(s.return_type) : null,
         })),
-        exports: exports.map(({ symbol, ...e }) => ({ ...e, symbol_id: symbol?.id ?? null })),
-        imports: extractImports(sf, path, { repo, program, host, cache, isDeclared }),
+        exports: exports.map(({ symbol, nodes: _, ...e }) => ({ ...e, symbol_id: symbol?.id ?? null })),
+        imports,
+        references,
+        unresolved_calls: unresolved.map(({ source, ...u }) => ({
+          ...u,
+          source: source ? `${path}#${source.id}` : path,
+        })),
       });
     }
+  }
+  for (const file of files) {
+    file.dependencies = linkReferences(file.path, file.references, declarations);
+    delete file.references;
   }
   return { typescript: ts.version, files, warnings };
 }

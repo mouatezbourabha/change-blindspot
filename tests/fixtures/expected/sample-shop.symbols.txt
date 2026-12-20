@@ -56,4 +56,8 @@ class src/services/checkout.ts#CheckoutService 11-20 | exported as CheckoutServi
 constructor src/services/checkout.ts#CheckoutService.constructor 12-12 | (repository: Repository<Order>)
 method src/services/checkout.ts#CheckoutService.checkout 14-19 | (order: Order) -> Promise<Receipt> | async
 
+test tests/checkout.test.ts#test:marks the order as paid 6-11 | local
+
 function tests/total.test.ts#makeOrder 4-7 | (vip: boolean) -> Order
+test tests/total.test.ts#test:adds tax 9-11 | local
+test tests/total.test.ts#test:applies the VIP discount before tax 13-15 | local

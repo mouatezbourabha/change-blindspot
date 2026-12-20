@@ -7,8 +7,11 @@ const TYPE_KINDS = new Set(["interface", "type_alias"]);
 // When siblings share a name, the first kind in this list keeps the plain identifier.
 const PRIORITY = [
   "class", "function", "variable", "enum", "method", "getter", "setter", "constructor",
-  "interface", "type_alias", "namespace",
+  "test", "interface", "type_alias", "namespace",
 ];
+
+const TEST_CASE = new Set(["it", "test"]);
+const TEST_SUITE = new Set(["describe", "suite", "context"]);
 
 const squash = (text) => text.replace(/\s+/g, " ").trim();
 const has = (node, kind) => (node.modifiers ?? []).some((m) => m.kind === kind);
@@ -58,8 +61,29 @@ function splitAssignments(node) {
   return { names, value };
 }
 
+/** The title and callback of `it("title", fn)`, `describe.only(...)` or `test.each(...)(...)`. */
+function testCall(node) {
+  if (!ts.isCallExpression(node) || node.arguments.length < 2) return null;
+  const [title, ...rest] = node.arguments;
+  const callback = rest.find(isFunctionValue);
+  if (!ts.isStringLiteralLike(title) || !callback) return null;
+  let callee = node.expression;
+  while (ts.isCallExpression(callee) || ts.isPropertyAccessExpression(callee) ||
+         ts.isTaggedTemplateExpression(callee)) {
+    callee = ts.isTaggedTemplateExpression(callee) ? callee.tag : callee.expression;
+  }
+  if (!ts.isIdentifier(callee)) return null;
+  const isCase = TEST_CASE.has(callee.text);
+  return isCase || TEST_SUITE.has(callee.text)
+    ? { callee, isCase, title: squash(title.text).slice(0, 200), callback }
+    : null;
+}
+
 function extractSymbols(sf, checker) {
   const symbols = [];
+  // Every syntax node that declares a symbol, for references to find their way back.
+  const nodes = new Map();
+  const overloadSignatures = new Map();
   const exports = [];
   const line = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
   const mayBeCommonJs = /\.(c?js|jsx)$/.test(sf.fileName);
@@ -138,11 +162,16 @@ function extractSymbols(sf, checker) {
       ...extra,
     };
     symbols.push(symbol);
+    return declare(symbol, node);
+  }
+
+  function declare(symbol, ...declarations) {
+    for (const d of declarations) if (d && !nodes.has(d)) nodes.set(d, symbol);
     return symbol;
   }
 
   function addExport(name, node, fields) {
-    exports.push({ name, line: line(node.getStart(sf)), ...fields });
+    exports.push({ name, line: line(node.getStart(sf)), nodes: [node], ...fields });
   }
 
   function exportFromModifiers(node, symbol) {
@@ -170,10 +199,12 @@ function extractSymbols(sf, checker) {
         (n.flags & ts.NodeFlags.Ambient) !== 0;
       const key = n.name ? n.name.getText(sf) : "";
       if (n.body) {
-        result.set(n, pending.get(key) ?? 0);
+        const signatures = pending.get(key) ?? [];
+        result.set(n, signatures.length);
+        overloadSignatures.set(n, signatures);
         pending.delete(key);
       } else if (!ambient) {
-        pending.set(key, (pending.get(key) ?? 0) + 1);
+        pending.set(key, [...(pending.get(key) ?? []), n]);
         result.set(n, -1);
       }
     }
@@ -190,6 +221,7 @@ function extractSymbols(sf, checker) {
 
   function addFunction(name, kind, node, fn, context, extra) {
     const symbol = add(name, kind, node, context, { ...functionInfo(fn), ...extra });
+    declare(symbol, fn, ...(overloadSignatures.get(node) ?? []));
     for (const p of fn.parameters) visit(p, inside(symbol));
     if (fn.body && ts.isBlock(fn.body)) visitAll(fn.body.statements, inside(symbol));
     else if (fn.body) visit(fn.body, inside(symbol));
@@ -201,6 +233,7 @@ function extractSymbols(sf, checker) {
       ...heritage(cls),
       is_abstract: has(cls, K.AbstractKeyword),
     });
+    declare(symbol, cls);
     const members = memberOf(symbol, context);
     const overloads = overloadsIn(cls.members);
     for (const m of cls.members) {
@@ -249,8 +282,10 @@ function extractSymbols(sf, checker) {
   }
 
   function bindingNames(name) {
-    if (ts.isIdentifier(name)) return [name.text];
-    return name.elements.flatMap((e) => (ts.isBindingElement(e) ? bindingNames(e.name) : []));
+    return name.elements.flatMap((e) => {
+      if (!ts.isBindingElement(e)) return [];
+      return ts.isIdentifier(e.name) ? [e] : bindingNames(e.name);
+    });
   }
 
   function visitVariables(statement, context) {
@@ -264,7 +299,7 @@ function extractSymbols(sf, checker) {
       if (isRequireCall(inner) && !has(statement, K.ExportKeyword) && !names.length) continue;
       const callable = isFunctionValue(inner) || (!!inner && ts.isClassExpression(inner));
       if (ts.isIdentifier(d.name) && (callable || !context.local)) {
-        const symbol = addValue(d.name.text, node, value, context);
+        const symbol = declare(addValue(d.name.text, node, value, context), d);
         exportFromModifiers(statement, symbol);
         if (mayBeCommonJs && !context.local) {
           for (const name of names) {
@@ -273,9 +308,10 @@ function extractSymbols(sf, checker) {
         }
         continue;
       }
-      if (!context.local) {
-        for (const name of bindingNames(d.name)) {
-          exportFromModifiers(statement, add(name, "variable", node, context));
+      if (!context.local && !ts.isIdentifier(d.name)) {
+        for (const element of bindingNames(d.name)) {
+          const symbol = add(element.name.text, "variable", node, context);
+          exportFromModifiers(statement, declare(symbol, element, d));
         }
       }
       if (inner) visit(inner, nested(context));
@@ -290,6 +326,7 @@ function extractSymbols(sf, checker) {
     if (names.length === 0 || !inner) return false;
     const publish = (at, fields) => {
       for (const name of names) addExport(name || "default", at, fields);
+      for (let n = at; isAssignment(n); n = n.right) exports.at(-1).nodes.push(n, n.left);
     };
     if (ts.isIdentifier(inner)) {
       publish(node, { local_name: inner.text });
@@ -330,7 +367,8 @@ function extractSymbols(sf, checker) {
       (s) => !s.parent && !s.is_local && s.name === base.text && !TYPE_KINDS.has(s.kind),
     );
     if (!owner) return false;
-    addFunction(left.name.text, "method", node, value, memberOf(owner, { local: false }));
+    const context = memberOf(owner, { local: false });
+    declare(addFunction(left.name.text, "method", node, value, context), left);
     return true;
   }
 
@@ -374,6 +412,24 @@ function extractSymbols(sf, checker) {
     addExport(name, node, { symbol, local_name: "default" });
   }
 
+  function visitTest(node, context) {
+    const test = testCall(node);
+    if (!test) return false;
+    const known = checker.getSymbolAtLocation(test.callee);
+    const isOwn = known?.declarations?.some((d) => d.getSourceFile() === sf && ts.isFunctionLike(d));
+    if (isOwn) return false;
+    const suites = [...(context.suites ?? []), test.title];
+    if (test.isCase) {
+      const symbol = add(suites.join(" > "), "test", node, {
+        parent: null, separator: "test:", local: true,
+      });
+      visitAll([test.callback.body], inside(symbol));
+    } else {
+      visit(test.callback.body, { ...nested(context), suites });
+    }
+    return true;
+  }
+
   function visit(node, context, overloads = 0) {
     if (ts.isFunctionDeclaration(node)) {
       const name = node.name?.text ?? "default";
@@ -409,6 +465,8 @@ function extractSymbols(sf, checker) {
         visitMemberAssignment(node.expression))
     ) {
       // Handled by the condition.
+    } else if (visitTest(node, context)) {
+      // Handled by the condition.
     } else if (ts.isBlock(node) || ts.isCaseClause(node) || ts.isDefaultClause(node)) {
       visitAll(node.statements, nested(context));
     } else {
@@ -419,7 +477,10 @@ function extractSymbols(sf, checker) {
   visitAll(sf.statements, { parent: null, separator: "", local: false });
   linkExports(symbols, exports);
   assignIds(symbols);
-  return { symbols, exports };
+  for (const e of exports) {
+    if (e.symbol && !e.specifier) declare(e.symbol, ...e.nodes);
+  }
+  return { symbols, exports, nodes };
 }
 
 /** Attaches `export { a as b }`, `export default a` and CommonJS exports to local symbols. */

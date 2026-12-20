@@ -2,7 +2,7 @@
 
 ## Not implemented yet
 
-Function calls, inheritance links, the dependency graph, Git, impact, simulation, risk, AI, MCP and
+Git, impact, simulation, risk, AI, MCP and
 the dashboard. See the status table in the README.
 
 ## Static analysis
@@ -16,6 +16,14 @@ the dashboard. See the status table in the README.
 - Anonymous callbacks are not symbols. Named functions inside them are, as local symbols.
 - Without `node_modules`, types that come from packages are unknown and some return types are missing.
 
+- Objects that receive their methods at run time are opaque. In Express, whose application is built by
+  a mixin, most `app.use()` calls are unresolved.
+- A class that matches an interface without `implements` is not linked to it.
+- Module augmentations (`declare module "./a" { ... }`) are not linked to the module they extend.
+- When a package imports files governed by another tsconfig, they are read with its own options. If
+  those cannot resolve an import, the calls that depend on it are unresolved.
+- Dependencies through strings, events, HTTP, databases or dependency injection are invisible.
+
 ## Files
 
 - Vue, Svelte and Astro files are not read.
@@ -24,6 +32,11 @@ the dashboard. See the status table in the README.
   and `out` are scanned when a `.gitignore` exists and does not list them.
 - A source file named `secrets.ts` or `credentials.ts` is skipped on purpose.
 - Every skipped path is listed in the result with its reason.
+
+## Speed
+
+Type checking dominates. Hono (428 files, 27 tsconfigs) takes tens of seconds, and every command scans
+again: there is no cache yet.
 
 ## Platform
 

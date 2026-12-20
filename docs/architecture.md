@@ -8,10 +8,13 @@ scanner/     Python    selects files, hashes them, reports what it leaves out
    |
    v
 parser/      Python    starts the extractor and validates its output
-  extractor/ Node.js   TypeScript compiler: symbols, exports, resolved imports
+  extractor/ Node.js   TypeScript compiler: symbols, imports, references
    |
    v
 engine.py    scan_repository() -> ScanResult
+   |
+   v
+graph/       DependencyGraph(scan): lookup, traversal, paths, cycles
    |
    v
 cli.py       (later: MCP server and local HTTP API, on the same functions)
@@ -19,7 +22,21 @@ cli.py       (later: MCP server and local HTTP API, on the same functions)
 
 `models.py` holds every data contract as an immutable Pydantic model that rejects unknown fields.
 
+## The graph
+
+Nodes are files and symbols, tests included. In JavaScript a module is a file, so there is no separate
+module node. An edge goes from the dependent to what it depends on, and carries its relation, lines,
+detection method and status. NetworkX stores it; `DependencyGraph` is the only code that knows.
+
+Traversal follows uses, never containment: if a method of a class is affected, the rest of the class
+is not. Asking about a class or a file does include its members. A file that imports a symbol is a
+direct dependent, and the traversal stops there. Limits on depth and size are always applied, and a
+truncated answer says so.
+
 ## Decisions
+
+**Targets are recorded as positions, then matched to symbols.** Files of a monorepo are compiled by
+several programs, whose objects cannot be compared. Positions can.
 
 **The TypeScript compiler rather than Tree-sitter.** Tree-sitter sees names. Deciding that
 `this.sql.save()` calls `SqlRepo.save` and not `Other.save` takes types, aliases and re-exports.

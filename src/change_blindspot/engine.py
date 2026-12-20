@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from .log import event
-from .models import ScanConfig, ScanResult, ScanStats, ScanWarning, SourceFile
+from .models import ScanConfig, ScanResult, ScanStats, ScanWarning, SourceFile, SymbolKind
 from .parser import extract
 from .scanner import discover, resolve_repository
 
@@ -29,13 +29,14 @@ def scan_repository(path: str | Path, config: ScanConfig | None = None) -> ScanR
     extracted = {f.path: f for f in extraction.files} if extraction else {}
     ordered = [extracted[p] for p in paths if p in extracted]
 
+    with_tests = {f.path for f in ordered if any(s.kind is SymbolKind.TEST for s in f.symbols)}
     files = tuple(
         SourceFile(
             path=f.path,
             language=f.language,
             sha256=f.sha256,
             lines=f.lines,
-            is_test=f.is_test,
+            is_test=f.is_test or f.path in with_tests,
             tsconfig=extracted[f.path].tsconfig if f.path in extracted else None,
             parse_errors=extracted[f.path].parse_errors if f.path in extracted else (),
         )
@@ -44,6 +45,8 @@ def scan_repository(path: str | Path, config: ScanConfig | None = None) -> ScanR
     symbols = tuple(s for f in ordered for s in f.symbols)
     imports = tuple(i for f in ordered for i in f.imports)
     exports = tuple(e for f in ordered for e in f.exports)
+    dependencies = tuple(d for f in ordered for d in f.dependencies)
+    unresolved_calls = tuple(c for f in ordered for c in f.unresolved_calls)
     warnings = [*(extraction.warnings if extraction else ()), *_warnings(root, bool(paths))]
 
     result = ScanResult(
@@ -53,6 +56,8 @@ def scan_repository(path: str | Path, config: ScanConfig | None = None) -> ScanR
         symbols=symbols,
         imports=imports,
         exports=exports,
+        dependencies=dependencies,
+        unresolved_calls=unresolved_calls,
         skipped=tuple(discovery.skipped),
         warnings=tuple(sorted(warnings, key=lambda w: (w.code, w.message))),
         stats=ScanStats(
@@ -64,6 +69,9 @@ def scan_repository(path: str | Path, config: ScanConfig | None = None) -> ScanR
             imports=len(imports),
             imports_by_status=_count(i.status.value for i in imports),
             exports=len(exports),
+            dependencies=len(dependencies),
+            dependencies_by_relation=_count(d.relation.value for d in dependencies),
+            unresolved_calls=len(unresolved_calls),
             skipped=len(discovery.skipped),
         ),
     )

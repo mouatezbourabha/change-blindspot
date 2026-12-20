@@ -1,0 +1,109 @@
+# Every dependency of sample-shop, reviewed line by line against the sources.
+# source  relation  target  @ lines in the file of the source
+
+src/domain/customer.ts imports src/domain/entity.ts#Entity @ 1
+src/domain/customer.ts imports src/domain/order.ts#Order @ 2
+src/domain/customer.ts#Customer.describe overrides src/domain/entity.ts#Entity.describe @ 19
+src/domain/customer.ts#Customer extends src/domain/entity.ts#Entity @ 4
+src/domain/customer.ts#Customer uses_type src/domain/order.ts#Order @ 5
+src/domain/customer.ts#Customer.constructor calls src/domain/entity.ts#Entity.constructor @ 8
+src/domain/customer.ts#Customer.placeOrder uses_type src/domain/order.ts#Order @ 11
+src/domain/customer.ts#Customer.describe references src/domain/customer.ts#Customer.orderCount @ 20
+
+src/domain/order.ts imports src/domain/customer.ts#Customer @ 1
+src/domain/order.ts imports src/domain/entity.ts#Entity @ 2
+src/domain/order.ts#Order.describe overrides src/domain/entity.ts#Entity.describe @ 23
+src/domain/order.ts#Order extends src/domain/entity.ts#Entity @ 12
+src/domain/order.ts#Order uses_type src/domain/order.ts#OrderStatus @ 13
+src/domain/order.ts#Order.constructor uses_type src/domain/customer.ts#Customer @ 15
+src/domain/order.ts#Order.constructor uses_type src/domain/order.ts#OrderLine @ 15
+src/domain/order.ts#Order.constructor calls src/domain/entity.ts#Entity.constructor @ 16
+src/domain/order.ts#Order.describe references src/domain/entity.ts#Entity @ 24
+src/domain/order.ts#Order.describe references src/domain/customer.ts#Customer @ 24
+src/domain/order.ts#Order.empty uses_type src/domain/customer.ts#Customer @ 27
+src/domain/order.ts#Order.empty calls src/domain/order.ts#Order.constructor @ 28
+src/domain/order.ts#Order.empty instantiates src/domain/order.ts#Order @ 28
+
+src/index.ts reexports src/domain/order.ts#Order @ 1
+src/index.ts reexports src/domain/customer.ts#Customer @ 2
+src/index.ts reexports src/pricing/total.ts#calculateTotal @ 3
+src/index.ts reexports src/services/checkout.ts#CheckoutService @ 5
+
+src/legacy/format.js#formatters references src/legacy/format.js#formatPrice @ 10
+
+src/pricing/discount.ts imports src/domain/customer.ts#Customer @ 1
+src/pricing/discount.ts#discountFor uses_type src/domain/customer.ts#Customer @ 8
+src/pricing/discount.ts#discountFor uses_type src/pricing/discount.ts#DiscountKind @ 8
+src/pricing/discount.ts#discountFor references src/domain/customer.ts#Customer @ 9
+src/pricing/discount.ts#discountFor references src/pricing/discount.ts#DiscountKind @ 9
+src/pricing/discount.ts#applyDiscount uses_type src/pricing/discount.ts#DiscountKind @ 11,12,13
+src/pricing/discount.ts#applyDiscount references src/pricing/discount.ts#DiscountKind @ 15
+src/pricing/discount.ts#applyDiscount calls src/pricing/discount.ts#applyDiscount>clamp @ 15
+
+src/pricing/tax.ts#computeTax references src/pricing/tax.ts#TAX_RATE @ 3
+src/pricing/tax.ts#computeTax calls src/pricing/tax.ts#round @ 4
+
+src/pricing/total.ts imports src/domain/order.ts#Order @ 1
+src/pricing/total.ts imports src/pricing/discount.ts#applyDiscount @ 2
+src/pricing/total.ts imports src/pricing/discount.ts#discountFor @ 2
+src/pricing/total.ts imports src/pricing/tax.ts#computeTax @ 3
+src/pricing/total.ts#subtotal uses_type src/domain/order.ts#Order @ 5
+src/pricing/total.ts#subtotal references src/domain/order.ts#Order @ 6
+src/pricing/total.ts#subtotal references src/domain/order.ts#OrderLine @ 6
+src/pricing/total.ts#calculateTotal uses_type src/domain/order.ts#Order @ 9
+src/pricing/total.ts#calculateTotal calls src/pricing/discount.ts#applyDiscount @ 10
+src/pricing/total.ts#calculateTotal calls src/pricing/total.ts#subtotal @ 10
+src/pricing/total.ts#calculateTotal calls src/pricing/discount.ts#discountFor @ 10
+src/pricing/total.ts#calculateTotal references src/domain/order.ts#Order @ 10
+src/pricing/total.ts#calculateTotal calls src/pricing/tax.ts#computeTax @ 11
+
+src/repositories/memory.ts imports src/domain/entity.ts#Entity @ 1
+src/repositories/memory.ts imports src/repositories/repository.ts#Repository @ 2
+src/repositories/memory.ts#MemoryRepository.save overrides src/repositories/repository.ts#Repository.save @ 7
+src/repositories/memory.ts#MemoryRepository.find overrides src/repositories/repository.ts#Repository.find @ 11
+src/repositories/memory.ts#MemoryRepository uses_type src/domain/entity.ts#Entity @ 4
+src/repositories/memory.ts#MemoryRepository implements src/repositories/repository.ts#Repository @ 4
+src/repositories/memory.ts#MemoryRepository.save references src/domain/entity.ts#Entity @ 8
+
+src/services/checkout.ts imports src/domain/order.ts#Order @ 1
+src/services/checkout.ts imports src/pricing/total.ts#calculateTotal @ 2
+src/services/checkout.ts imports src/repositories/repository.ts#Repository @ 3
+src/services/checkout.ts imports src/legacy/format.js#formatPrice @ 4
+src/services/checkout.ts#CheckoutService.constructor uses_type src/repositories/repository.ts#Repository @ 12
+src/services/checkout.ts#CheckoutService.constructor uses_type src/domain/order.ts#Order @ 12
+src/services/checkout.ts#CheckoutService.checkout uses_type src/domain/order.ts#Order @ 14
+src/services/checkout.ts#CheckoutService.checkout uses_type src/services/checkout.ts#Receipt @ 14
+src/services/checkout.ts#CheckoutService.checkout calls src/pricing/total.ts#calculateTotal @ 15
+src/services/checkout.ts#CheckoutService.checkout calls src/domain/order.ts#Order.markPaid @ 16
+src/services/checkout.ts#CheckoutService.checkout calls src/repositories/repository.ts#Repository.save @ 17
+src/services/checkout.ts#CheckoutService.checkout references src/domain/entity.ts#Entity @ 18
+src/services/checkout.ts#CheckoutService.checkout calls src/legacy/format.js#formatPrice @ 18
+
+tests/checkout.test.ts imports src/domain/customer.ts#Customer @ 2
+tests/checkout.test.ts imports src/domain/order.ts#Order @ 2
+tests/checkout.test.ts imports src/repositories/memory.ts#MemoryRepository @ 3
+tests/checkout.test.ts imports src/services/checkout.ts#CheckoutService @ 4
+tests/checkout.test.ts#test:marks the order as paid instantiates src/repositories/memory.ts#MemoryRepository @ 7
+tests/checkout.test.ts#test:marks the order as paid uses_type src/domain/order.ts#Order @ 7
+tests/checkout.test.ts#test:marks the order as paid calls src/domain/order.ts#Order.constructor @ 8
+tests/checkout.test.ts#test:marks the order as paid instantiates src/domain/order.ts#Order @ 8
+tests/checkout.test.ts#test:marks the order as paid calls src/domain/customer.ts#Customer.constructor @ 8
+tests/checkout.test.ts#test:marks the order as paid instantiates src/domain/customer.ts#Customer @ 8
+tests/checkout.test.ts#test:marks the order as paid calls src/services/checkout.ts#CheckoutService.constructor @ 9
+tests/checkout.test.ts#test:marks the order as paid instantiates src/services/checkout.ts#CheckoutService @ 9
+tests/checkout.test.ts#test:marks the order as paid calls src/services/checkout.ts#CheckoutService.checkout @ 9
+tests/checkout.test.ts#test:marks the order as paid calls src/repositories/memory.ts#MemoryRepository.find @ 10
+tests/checkout.test.ts#test:marks the order as paid references src/domain/order.ts#Order @ 10
+
+tests/total.test.ts imports src/domain/customer.ts#Customer @ 2
+tests/total.test.ts imports src/domain/order.ts#Order @ 2
+tests/total.test.ts imports src/pricing/total.ts#calculateTotal @ 2
+tests/total.test.ts#makeOrder uses_type src/domain/order.ts#Order @ 4
+tests/total.test.ts#makeOrder calls src/domain/customer.ts#Customer.constructor @ 5
+tests/total.test.ts#makeOrder instantiates src/domain/customer.ts#Customer @ 5
+tests/total.test.ts#makeOrder calls src/domain/order.ts#Order.constructor @ 6
+tests/total.test.ts#makeOrder instantiates src/domain/order.ts#Order @ 6
+tests/total.test.ts#test:adds tax calls src/pricing/total.ts#calculateTotal @ 10
+tests/total.test.ts#test:adds tax calls tests/total.test.ts#makeOrder @ 10
+tests/total.test.ts#test:applies the VIP discount before tax calls src/pricing/total.ts#calculateTotal @ 14
+tests/total.test.ts#test:applies the VIP discount before tax calls tests/total.test.ts#makeOrder @ 14

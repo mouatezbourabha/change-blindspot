@@ -18,7 +18,16 @@ from typing import Any
 from pydantic import ValidationError
 
 from ..errors import ExtractorError
-from ..models import Export, Import, Model, ParseError, ScanWarning, Symbol
+from ..models import (
+    Dependency,
+    Export,
+    Import,
+    Model,
+    ParseError,
+    ScanWarning,
+    Symbol,
+    UnresolvedCall,
+)
 
 EXTRACTOR_DIR = Path(__file__).resolve().parent / "extractor"
 MINIMUM_NODE = (22, 13)
@@ -34,6 +43,8 @@ class ExtractedFile(Model):
     symbols: tuple[Symbol, ...]
     exports: tuple[Export, ...]
     imports: tuple[Import, ...]
+    dependencies: tuple[Dependency, ...]
+    unresolved_calls: tuple[UnresolvedCall, ...]
 
 
 class Extraction(Model):
@@ -128,6 +139,8 @@ def _validate(response: dict[str, Any]) -> Extraction:
     """Add the file path that the extractor leaves implicit, then check every field."""
     for file in response["files"]:
         path = file["path"]
+        for item in (*file["dependencies"], *file["unresolved_calls"]):
+            item["file"] = path
         for item in (*file["symbols"], *file["imports"], *file["exports"]):
             item["file"] = path
             for reference in ("id", "parent_id", "symbol_id"):

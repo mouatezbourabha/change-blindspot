@@ -62,6 +62,21 @@ def test_imports(sample, expected):
     assert [render_import(i) for i in sample.imports] == expected("sample-shop.imports.txt")
 
 
+def test_dependencies(sample, expected):
+    rendered = [
+        f"{d.source} {d.relation} {d.target} @ {','.join(map(str, d.lines))}"
+        for d in sample.dependencies
+    ]
+    assert rendered == expected("sample-shop.dependencies.txt")
+
+
+def test_unresolved_calls(sample):
+    assert [(c.source, c.name, c.reason, c.line) for c in sample.unresolved_calls] == [
+        ("src/legacy/format.js#formatters.upper", "toUpperCase", "untyped_receiver", 12),
+        ("src/plugins/loader.ts#loadPlugin", "register", "untyped_receiver", 5),
+    ]
+
+
 def test_symbol_ids_are_unique_and_parents_exist(sample):
     ids = [s.id for s in sample.symbols]
     assert len(ids) == len(set(ids))

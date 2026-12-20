@@ -15,6 +15,7 @@ function createRepository(rootPath, files) {
   const fold = (p) => (ts.sys.useCaseSensitiveFileNames ? p : p.toLowerCase());
   const scanned = new Map(files.map((f) => [fold(`${root}/${f}`), f]));
   const realpaths = new Map();
+  const sourceFiles = new Map();
 
   const absolute = (p) => slash(path.resolve(root, p));
   const within = (p, dir) => fold(p) === fold(dir) || fold(p).startsWith(`${fold(dir)}/`);
@@ -89,14 +90,22 @@ function createRepository(rootPath, files) {
     compilerHost(options) {
       const host = ts.createCompilerHost(options, true);
       const readFile = reader(false);
+      // Programs may share parsed files only when every option that affects them is equal.
+      const { paths, baseUrl, pathsBasePath, configFilePath, types, typeRoots, ...rest } = options;
+      const group = JSON.stringify(rest);
       return Object.assign(host, shared, {
         readFile,
         writeFile: () => {},
         getSourceFile(name, languageVersion) {
-          const text = readFile(name);
-          return text === undefined
-            ? undefined
-            : ts.createSourceFile(name, text, languageVersion, true);
+          const key = `${fold(name)}\n${JSON.stringify(languageVersion)}\n${group}`;
+          if (!sourceFiles.has(key)) {
+            const text = readFile(name);
+            sourceFiles.set(
+              key,
+              text === undefined ? undefined : ts.createSourceFile(name, text, languageVersion, true),
+            );
+          }
+          return sourceFiles.get(key);
         },
       });
     },
