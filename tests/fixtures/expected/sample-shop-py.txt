@@ -1,0 +1,71 @@
+# Symbols, then dependencies, of sample-shop-py. Generated, then reviewed line by line.
+
+class shop/checkout.py#Checkout 9-21 | exported as Checkout
+constructor shop/checkout.py#Checkout.__init__ 10-11 | (repository: Repository)
+method shop/checkout.py#Checkout.run 13-18 | (order: Order) -> float
+method shop/checkout.py#Checkout._notify 20-21 | (amount)
+function shop/checkout.py#plugin 24-26 | (name, target) | exported as plugin
+class shop/orders.py#Line 6-10 | exported as Line
+class shop/orders.py#Order 13-28 | exported as Order
+getter shop/orders.py#Order.subtotal 19-21 | () -> float
+method shop/orders.py#Order.mark_paid 23-24 | () -> None
+method shop/orders.py#Order.empty 26-28 | () -> Order | static
+function shop/pricing/__init__.py#total 5-6 | (order: Order) -> float | exported as total
+variable shop/pricing/tax.py#RATE 1-1 | exported as RATE
+function shop/pricing/tax.py#compute_tax 4-10 | (amount: float, rate?: float=) -> float | exported as compute_tax
+function shop/pricing/tax.py#compute_tax>cents 7-8 | (value: float) -> float | local
+class shop/storage.py#Repository 6-8 | exported as Repository | extends ABC
+method shop/storage.py#Repository.save 7-8 | (order: 'orders.Order') -> None | abstract
+class shop/storage.py#MemoryRepository 11-16 | exported as MemoryRepository | extends Repository
+constructor shop/storage.py#MemoryRepository.__init__ 12-13 | () -> None
+method shop/storage.py#MemoryRepository.save 15-16 | (order: orders.Order) -> None
+function tests/conftest.py#repository 5-7 | () | exported as repository
+function tests/test_checkout.py#make_order 5-6 | () | exported as make_order
+test tests/test_checkout.py#test:test_total 9-10 | local
+class tests/test_checkout.py#TestStatus 13-17 | exported as TestStatus
+test tests/test_checkout.py#test:TestStatus > test_paid 14-17 | local
+
+shop/__init__.py reexports shop/orders.py#Order @ 1
+shop/__init__.py reexports shop/pricing/__init__.py#total @ 2
+shop/checkout.py imports shop/orders.py#Order @ 5
+shop/checkout.py imports shop/pricing/__init__.py#total @ 5
+shop/checkout.py imports shop/storage.py#Repository @ 6
+shop/checkout.py#Checkout.__init__ uses_type shop/storage.py#Repository @ 10
+shop/checkout.py#Checkout.run uses_type shop/orders.py#Order @ 13
+shop/checkout.py#Checkout.run calls shop/pricing/__init__.py#total @ 14
+shop/checkout.py#Checkout.run calls shop/orders.py#Order.mark_paid @ 15
+shop/checkout.py#Checkout.run calls shop/storage.py#Repository.save @ 16
+shop/checkout.py#Checkout.run calls shop/checkout.py#Checkout._notify @ 17
+shop/orders.py#Order uses_type shop/orders.py#Line @ 16
+shop/orders.py#Order.subtotal references shop/orders.py#Line @ 21
+shop/pricing/__init__.py reexports shop/orders.py#Order @ 1
+shop/pricing/__init__.py reexports shop/pricing/tax.py#compute_tax @ 2
+shop/pricing/__init__.py#total uses_type shop/orders.py#Order @ 5
+shop/pricing/__init__.py#total references shop/orders.py#Order.subtotal @ 6
+shop/pricing/__init__.py#total calls shop/pricing/tax.py#compute_tax @ 6
+shop/pricing/tax.py#compute_tax references shop/pricing/tax.py#RATE @ 4
+shop/pricing/tax.py#compute_tax calls shop/pricing/tax.py#compute_tax>cents @ 10
+shop/storage.py#Repository.save uses_type shop/orders.py#Order @ 8
+shop/storage.py#MemoryRepository extends shop/storage.py#Repository @ 11
+shop/storage.py#MemoryRepository.save uses_type shop/orders.py#Order @ 15
+shop/storage.py#MemoryRepository.save overrides shop/storage.py#Repository.save @ 15
+shop/storage.py#MemoryRepository.save references shop/orders.py#Order @ 16
+tests/conftest.py imports shop/storage.py#MemoryRepository @ 2
+tests/conftest.py#repository instantiates shop/storage.py#MemoryRepository @ 7
+tests/conftest.py#repository calls shop/storage.py#MemoryRepository.__init__ @ 7
+tests/test_checkout.py imports shop/checkout.py#Checkout @ 1
+tests/test_checkout.py imports shop/orders.py#Line @ 2
+tests/test_checkout.py imports shop/orders.py#Order @ 2
+tests/test_checkout.py#make_order instantiates shop/orders.py#Line @ 6
+tests/test_checkout.py#make_order instantiates shop/orders.py#Order @ 6
+tests/test_checkout.py#test:test_total calls tests/conftest.py#repository @ 9
+tests/test_checkout.py#test:test_total instantiates shop/checkout.py#Checkout @ 10
+tests/test_checkout.py#test:test_total calls shop/checkout.py#Checkout.__init__ @ 10
+tests/test_checkout.py#test:test_total calls shop/checkout.py#Checkout.run @ 10
+tests/test_checkout.py#test:test_total calls tests/test_checkout.py#make_order @ 10
+tests/test_checkout.py#test:TestStatus > test_paid calls tests/conftest.py#repository @ 14
+tests/test_checkout.py#test:TestStatus > test_paid calls tests/test_checkout.py#make_order @ 15
+tests/test_checkout.py#test:TestStatus > test_paid instantiates shop/checkout.py#Checkout @ 16
+tests/test_checkout.py#test:TestStatus > test_paid calls shop/checkout.py#Checkout.__init__ @ 16
+tests/test_checkout.py#test:TestStatus > test_paid calls shop/checkout.py#Checkout.run @ 16
+tests/test_checkout.py#test:TestStatus > test_paid references shop/orders.py#Order @ 17

@@ -1,4 +1,5 @@
 import type { components } from "./api-types.ts";
+import { currentLanguage, t } from "./i18n.ts";
 
 type Schemas = components["schemas"];
 export type Settings = Schemas["Settings"];
@@ -38,7 +39,7 @@ export function failureText(body: unknown): string {
       .map((d: { loc?: unknown[]; msg?: string }) => `${d.loc?.slice(1).join(" ") ?? ""}: ${d.msg}`)
       .join(". ");
   }
-  return "The local server failed. Its terminal has the details.";
+  return t("The local server failed. Its terminal has the details.");
 }
 
 export async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -48,12 +49,13 @@ export async function request<T>(path: string, method = "GET", body?: unknown): 
       method,
       headers: {
         "x-blindspot": "1",
+        "x-blindspot-language": currentLanguage(),
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "The local server does not answer. Is it still running?");
+    throw new ApiError(0, t("The local server does not answer. Is it still running?"));
   }
   if (response.status === 204) return undefined as T;
   const json: unknown = await response.json().catch(() => null);

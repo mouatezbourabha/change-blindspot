@@ -44,7 +44,7 @@ before(async () => {
     if (browser) break;
   }
   assert.ok(browser, "Edge or Chrome is needed");
-  page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+  page = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: "dark", locale: "en-GB" });
   page.setDefaultTimeout(30_000);
   page.on("pageerror", (e) => problems.push(e.message));
   page.on("console", (m) => m.type() === "error" && problems.push(`${m.text()} ${m.location().url}`));
@@ -164,6 +164,36 @@ test("works on a phone, in light, without overflow", async () => {
     assert.ok(extra <= 0, `${name} overflows by ${extra}px`);
     await shot(`phone-${name.toLowerCase()}`);
   }
+});
+
+test("speaks French, and analyses Python", async () => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${home}settings/`);
+  await page.getByLabel("Leave out").fill("");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await page.getByText("Saved. The next analysis uses them.").waitFor();
+  await page.getByLabel("Language of the interface").click();
+  await page.getByRole("option", { name: "Français" }).click();
+  await page.getByRole("heading", { name: "Réglages" }).waitFor();
+  await page.getByRole("textbox", { name: "Dossier" }).fill(join(work, "rien"));
+  await page.getByRole("button", { name: "Ouvrir", exact: true }).click();
+  await page.getByRole("alert").filter({ hasText: "Dépôt introuvable" }).waitFor();
+  problems.length = 0; // The refusal above is logged by the browser.
+  await page.getByRole("textbox", { name: "Dossier" }).fill(join(root, "tests/fixtures/sample-shop-py"));
+  await page.getByRole("button", { name: "Ouvrir", exact: true }).click();
+  await page.getByRole("button", { name: "sample-shop-py" }).waitFor();
+  await page.getByRole("link", { name: "Simulateur" }).click();
+  await page.getByLabel("Quoi changer").fill("compute_tax");
+  await page.getByRole("option").first().click();
+  await page.getByText("Changer sa signature").click();
+  await page.getByRole("button", { name: "Partir de celle-ci" }).click();
+  assert.equal(await page.getByLabel("Nouvelle signature").inputValue(), "(amount: float, rate: float = ...) -> float");
+  await page.getByLabel("Nouvelle signature").fill("(amount: float, rate: float) -> float");
+  await page.getByRole("button", { name: "Voir ce qui casserait" }).click();
+  await page.getByText("1 endroit dans 1 fichier ne marcherait plus.").waitFor();
+  await page.getByText('Argument manquant pour le paramètre "rate"').first().waitFor();
+  await page.locator(".react-flow__node").first().waitFor();
+  await shot("french-python");
 });
 
 test("nothing failed in the console, and nothing left the machine", () => {

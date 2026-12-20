@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useApi } from "@/hooks/use-api";
 import type { SymbolMatch } from "@/lib/api";
 import { shortName } from "@/lib/format";
+import { t, tCode } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** A search field over the symbols and files of the repository, usable with the keyboard. */
@@ -13,7 +14,7 @@ export function SymbolPicker({
   onPick,
   files = true,
   symbols = true,
-  placeholder = "Name of a function, class or file",
+  placeholder = t("Name of a function, class or file"),
 }: {
   id: string;
   onPick: (match: SymbolMatch) => void;
@@ -91,13 +92,13 @@ export function SymbolPicker({
             >
               <span className="code block truncate">{shortName(m.id)}</span>
               <span className="block truncate text-xs text-quiet">
-                {m.kind === "file" ? m.file : `${m.kind.replace("_", " ")} in ${m.file}:${m.line}`}
+                {m.kind === "file" ? m.file : t("{0} in {1}", tCode(m.kind), `${m.file}:${m.line}`)}
               </span>
             </li>
           ))}
           {matches.length === 0 && (
             <li className="px-2 py-1.5 text-sm text-quiet">
-              {error ? error.message : loading ? "Searching…" : `Nothing is called “${query}”.`}
+              {error ? error.message : loading ? t("Searching…") : t("Nothing is called “{0}”.", query)}
             </li>
           )}
         </ul>

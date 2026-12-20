@@ -12,7 +12,6 @@ import logging
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
-from functools import lru_cache
 from pathlib import Path
 
 from . import __version__
@@ -21,6 +20,7 @@ from .graph import DependencyGraph
 from .log import event
 from .models import SCHEMA_VERSION, ScanConfig, ScanResult
 from .parser.bridge import EXTRACTOR_DIR
+from .parser.python.pyright import is_installed
 from .scanner import Discovery
 from .storage import Store
 
@@ -44,11 +44,13 @@ def scan_key(root: Path, discovery: Discovery, config: ScanConfig) -> str:
     return hashlib.sha256(json.dumps(content).encode("utf-8", "surrogatepass")).hexdigest()
 
 
-@lru_cache(maxsize=1)
 def _extractor_stamp() -> str:
     digest = hashlib.sha256()
-    for path in sorted(EXTRACTOR_DIR.glob("*.*")):
+    python = EXTRACTOR_DIR.parent / "python"
+    manifest = EXTRACTOR_DIR.parent / "pyright" / "package.json"
+    for path in (*sorted(EXTRACTOR_DIR.glob("*.*")), *sorted(python.glob("*.py")), manifest):
         digest.update(path.read_bytes())
+    digest.update(str(is_installed()).encode())
     return digest.hexdigest()
 
 

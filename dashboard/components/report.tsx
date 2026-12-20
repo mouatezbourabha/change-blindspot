@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Affected, Dependency, ImpactReport, SimulationReport } from "@/lib/api";
 import { place, plural, shortName } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { t, tCode, tNumber } from "@/lib/i18n";
 
 const PAGE = 25;
 
@@ -23,7 +24,7 @@ function Rows<T>({ items, empty, children }: { items: readonly T[]; empty: strin
       <ul className="divide-y divide-line">{items.slice(0, shown).map(children)}</ul>
       {items.length > shown && (
         <Button variant="outline" size="sm" className="mt-3" onClick={() => setShown(shown + 100)}>
-          Show more ({items.length - shown} left)
+          {t("Show more (")}{items.length - shown} {t("left)")}
         </Button>
       )}
     </>
@@ -48,7 +49,7 @@ function Component({ a, chosen, onChoose }: { a: Affected; chosen: boolean; onCh
           {shortName(a.id)}
         </button>
         <span className="min-w-0 flex-1 truncate text-sm text-quiet">{a.file}</span>
-        {a.is_changed && <span className="text-sm text-origin">also changed</span>}
+        {a.is_changed && <span className="text-sm text-origin">{t("also changed")}</span>}
         <Certainty status={a.status} />
         <span className="w-14 text-right text-sm text-quiet">{plural(a.depth, "step")}</span>
       </div>
@@ -62,13 +63,13 @@ function Why({ a }: { a: Affected }) {
   const path: Dependency[] = [...a.path].reverse();
   return (
     <div className="mt-2 mb-1 rounded-md bg-raised px-3 py-2.5 text-sm">
-      {a.from_base && <p className="mb-1 text-quiet">Read in the old version, because the target no longer exists.</p>}
+      {a.from_base && <p className="mb-1 text-quiet">{t("Read in the old version, because the target no longer exists.")}</p>}
       <ol>
         {path.map((d) => (
           <li key={`${d.source}${d.target}`} className="flex flex-wrap items-baseline gap-x-2 py-0.5">
             <span className="code break-all">{shortName(d.source)}</span>
             <span className="text-quiet">
-              {d.status === "potential" ? "may call, through a base type," : d.relation.replace("_", " ")}
+              {d.status === "potential" ? t("may call, through a base type,") : tCode(d.relation)}
             </span>
             <span className="code break-all">{shortName(d.target)}</span>
             <span className="code ml-auto text-quiet">{place(d.file, d.lines)}</span>
@@ -76,7 +77,7 @@ function Why({ a }: { a: Affected }) {
         ))}
       </ol>
       <Link href={`/explorer/?id=${encodeURIComponent(a.id)}`} className="mt-1 inline-block text-quiet underline underline-offset-4 hover:text-ink">
-        Open in the explorer
+        {t("Open in the explorer")}
       </Link>
     </div>
   );
@@ -115,7 +116,7 @@ export function Report({ impact, simulation }: { impact: ImpactReport; simulatio
     simulation && { id: "accepted", label: "Still compiles", count: simulation.unflagged_uses.length },
     impact.broken_uses.length > 0 && { id: "broken", label: "Missing", count: impact.broken_uses.length },
     impact.possible_callers.length > 0 && { id: "unresolved", label: "Unknown", count: impact.possible_callers.length },
-  ].filter((t) => !!t);
+  ].filter((x) => !!x);
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
@@ -126,19 +127,19 @@ export function Report({ impact, simulation }: { impact: ImpactReport; simulatio
         <Tabs value={tab} onValueChange={setTab} className="gap-0">
           <div className="overflow-x-auto border-b border-line">
             <TabsList variant="line" className="h-10 gap-5 p-0">
-              {tabs.map((t) => (
+              {tabs.map((tab) => (
                 <TabsTrigger
-                  key={t.id}
-                  value={t.id}
+                  key={tab.id}
+                  value={tab.id}
                   className="flex-none px-0 text-quiet after:bottom-0! after:h-px! after:bg-origin! data-[state=active]:text-ink"
                 >
-                  {t.label} <span className="text-quiet">{t.count}</span>
+                  {t(tab.label)} <span className="text-quiet">{tab.count}</span>
                 </TabsTrigger>
               ))}
             </TabsList>
           </div>
           <TabsContent value="errors" className="pt-2">
-            <Rows items={outside} empty="The compiler accepts every use that it can check.">
+            <Rows items={outside} empty={t("The compiler accepts every use that it can check.")}>
               {(e, i) => (
                 <li key={i} className="py-2.5">
                   <div className="flex flex-wrap justify-between gap-x-4">
@@ -151,26 +152,25 @@ export function Report({ impact, simulation }: { impact: ImpactReport; simulatio
             </Rows>
             {errors.length > outside.length && (
               <p className="mt-3 text-sm text-quiet">
-                {plural(errors.length - outside.length, "more error")} inside the changed symbol, whose body
-                you would adapt anyway.
+                {plural(errors.length - outside.length, "more error")} {t("inside the changed symbol, whose body you would adapt anyway.")}
               </p>
             )}
             {(simulation?.orphaned ?? []).length > 0 && (
               <p className="mt-3 text-sm">
-                Used by nothing else afterwards:{" "}
+                {t("Used by nothing else afterwards:")}{" "}
                 {simulation?.orphaned.map((id) => <span key={id} className="mr-3 inline-block"><Name id={id} /></span>)}
               </p>
             )}
           </TabsContent>
           <TabsContent value="changes" className="pt-2">
-            <Rows items={changes} empty="No symbol differs between these versions.">
+            <Rows items={changes} empty={t("No symbol differs between these versions.")}>
               {(c) => (
                 <li key={`${c.kind}${c.id}`} className="py-2.5">
                   <div className="flex flex-wrap items-baseline gap-x-4">
-                    <span className="w-16 text-sm text-quiet">{c.kind}</span>
+                    <span className="w-16 text-sm text-quiet">{tCode(c.kind)}</span>
                     {c.kind === "removed" ? <span className="code break-all">{shortName(c.id)}</span> : <Name id={c.id} />}
                     <span className="min-w-0 flex-1 truncate text-sm text-quiet">{c.file}</span>
-                    {c.incompatible && <span className="text-sm text-breaks">incompatible</span>}
+                    {c.incompatible && <span className="text-sm text-breaks">{t("incompatible")}</span>}
                   </div>
                   {c.before !== c.after && (
                     <pre className="code mt-1.5 overflow-x-auto rounded-md bg-raised px-3 py-2">
@@ -183,23 +183,22 @@ export function Report({ impact, simulation }: { impact: ImpactReport; simulatio
             </Rows>
             {(impact.changes?.files ?? []).some((f) => f.cosmetic) && (
               <p className="mt-3 text-sm text-quiet">
-                {plural((impact.changes?.files ?? []).filter((f) => f.cosmetic).length, "other file")} changed
-                only in comments, layout or order.
+                {plural((impact.changes?.files ?? []).filter((f) => f.cosmetic).length, "other file")} {t("changed only in comments, layout or order.")}
               </p>
             )}
           </TabsContent>
           <TabsContent value="affected" className="pt-2">
-            <Rows items={components} empty="Nothing outside tests depends on this change.">
+            <Rows items={components} empty={t("Nothing outside tests depends on this change.")}>
               {(a) => <Component key={a.id} a={a} chosen={a.id === chosen} onChoose={setChosen} />}
             </Rows>
           </TabsContent>
           <TabsContent value="tests" className="pt-2">
-            <Rows items={tests} empty="No test can reach this change.">
+            <Rows items={tests} empty={t("No test can reach this change.")}>
               {(a) => <Component key={a.id} a={a} chosen={a.id === chosen} onChoose={setChosen} />}
             </Rows>
             {advice && advice.missing.length > 0 && (
               <div className="mt-6">
-                <h2>Not covered</h2>
+                <h2>{t("Not covered")}</h2>
                 <ul className="mt-1 divide-y divide-line">
                   {advice.missing.map((m) => (
                     <li key={m.symbol} className="flex flex-wrap items-baseline gap-x-4 py-2">
@@ -212,7 +211,7 @@ export function Report({ impact, simulation }: { impact: ImpactReport; simulatio
             )}
             {advice && advice.scenarios.length > 0 && (
               <div className="mt-6">
-                <h2>Cases worth testing</h2>
+                <h2>{t("Cases worth testing")}</h2>
                 <ul className="mt-1 divide-y divide-line">
                   {advice.scenarios.map((s) => (
                     <li key={s.title + s.symbol} className="py-2">
@@ -226,25 +225,25 @@ export function Report({ impact, simulation }: { impact: ImpactReport; simulatio
           </TabsContent>
           <TabsContent value="accepted" className="pt-2">
             <p className="py-2 text-sm text-quiet">
-              Direct uses without a compiler error. Their behaviour may still differ: read them.
+              {t("Direct uses without a compiler error. Their behaviour may still differ: read them.")}
             </p>
-            <Rows items={simulation?.unflagged_uses ?? []} empty="Every direct use is rejected by the compiler.">
+            <Rows items={simulation?.unflagged_uses ?? []} empty={t("Every direct use is rejected by the compiler.")}>
               {(d) => (
                 <li key={`${d.source}${d.relation}${d.target}`} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
                   <Name id={d.source} />
-                  <span className="text-sm text-quiet">{d.relation.replace("_", " ")} {shortName(d.target)}</span>
+                  <span className="text-sm text-quiet">{tCode(d.relation)} {shortName(d.target)}</span>
                   <span className="code text-quiet">{place(d.file, d.lines)}</span>
                 </li>
               )}
             </Rows>
           </TabsContent>
           <TabsContent value="broken" className="pt-2">
-            <p className="py-2 text-sm text-quiet">Unchanged code that used something which no longer exists.</p>
+            <p className="py-2 text-sm text-quiet">{t("Unchanged code that used something which no longer exists.")}</p>
             <Rows items={impact.broken_uses} empty="">
               {(b) => (
                 <li key={`${b.source}${b.missing}${b.relation}`} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
                   <Name id={b.source} />
-                  <span className="text-sm text-breaks">{b.relation.replace("_", " ")} {shortName(b.missing)}</span>
+                  <span className="text-sm text-breaks">{tCode(b.relation)} {shortName(b.missing)}</span>
                   <span className="code text-quiet">{place(b.file, b.lines)}</span>
                 </li>
               )}
@@ -252,13 +251,13 @@ export function Report({ impact, simulation }: { impact: ImpactReport; simulatio
           </TabsContent>
           <TabsContent value="unresolved" className="pt-2">
             <p className="py-2 text-sm text-quiet">
-              Calls of the same name whose target the compiler cannot tell. They may, or may not, be concerned.
+              {t("Calls of the same name whose target the compiler cannot tell. They may, or may not, be concerned.")}
             </p>
             <Rows items={impact.possible_callers} empty="">
               {(c) => (
                 <li key={`${c.file}${c.line}${c.name}`} className="flex flex-wrap justify-between gap-x-4 py-2">
                   <span className="code">{c.name}</span>
-                  <span className="text-sm text-quiet">{c.reason.replaceAll("_", " ")}</span>
+                  <span className="text-sm text-quiet">{tCode(c.reason)}</span>
                   <span className="code text-quiet">{place(c.file, [c.line])}</span>
                 </li>
               )}
@@ -267,18 +266,18 @@ export function Report({ impact, simulation }: { impact: ImpactReport; simulatio
         </Tabs>
       </div>
       <div className="min-w-0 space-y-6">
-        {impact.risk && <Panel title="Risk"><Risk risk={impact.risk} /></Panel>}
+        {impact.risk && <Panel title={t("Risk")}><Risk risk={impact.risk} /></Panel>}
         {impact.risk && impact.risk.recommendations.length > 0 && (
-          <Panel title="Next steps">
+          <Panel title={t("Next steps")}>
             <ol className="list-decimal space-y-2 pl-4 text-sm break-words marker:text-quiet">
               {impact.risk.recommendations.map((r) => <li key={r}>{r}</li>)}
             </ol>
           </Panel>
         )}
-        <Panel title="Explanation"><Explanation key={impact.analysis_id} analysis={simulation?.analysis_id ?? impact.analysis_id} /></Panel>
-        <Panel title="What is not known">
+        <Panel title={t("Explanation")}><Explanation key={impact.analysis_id} analysis={simulation?.analysis_id ?? impact.analysis_id} /></Panel>
+        <Panel title={t("What is not known")}>
           <ul className="space-y-2 text-sm text-quiet">
-            {[...new Set([...(simulation?.limitations ?? []), ...(impact.risk?.missing_information ?? [])])].map((t) => <li key={t}>{t}</li>)}
+            {[...new Set([...(simulation?.limitations ?? []), ...(impact.risk?.missing_information ?? [])])].map((text) => <li key={text}>{text}</li>)}
           </ul>
         </Panel>
       </div>
@@ -291,16 +290,27 @@ export function verdict(impact: ImpactReport, simulation?: SimulationReport | nu
   const { direct, indirect, tests } = impact.stats;
   if (!impact.targets.length) {
     return impact.changes?.files.length
-      ? "Nothing that other code depends on has changed."
-      : "There is no difference between these versions.";
+      ? t("Nothing that other code depends on has changed.")
+      : t("There is no difference between these versions.");
   }
   const reach = direct + indirect === 0
-    ? "Nothing in the repository depends on this change."
-    : `${plural(direct, "component")} ${direct === 1 ? "depends" : "depend"} directly on ${impact.changes ? "what changed" : "it"}, and ${indirect.toLocaleString("en")} indirectly. ${tests ? `${plural(tests, "test")} can reach it.` : "No test can reach it."}`;
+    ? t("Nothing in the repository depends on this change.")
+    : [
+        t(
+          direct === 1
+            ? "{0} depends directly on what changed, and {1} indirectly."
+            : "{0} depend directly on what changed, and {1} indirectly.",
+          plural(direct, "component"),
+          tNumber(indirect),
+        ),
+        tests === 0
+          ? t("No test can reach it.")
+          : t(tests === 1 ? "{0} reaches it." : "{0} can reach it.", plural(tests, "test")),
+      ].join(" ");
   if (!simulation) return reach;
   const broken = simulation.errors.filter((e) => !e.in_target);
   const files = new Set(broken.map((e) => e.file)).size;
   return broken.length
-    ? `${plural(broken.length, "place")} in ${plural(files, "file")} would no longer compile. ${reach}`
-    : `Everything would still compile. ${reach}`;
+    ? `${t(broken.length === 1 ? "{0} in {1} would stop compiling." : "{0} in {1} would no longer compile.", plural(broken.length, "place"), plural(files, "file"))} ${reach}`
+    : `${t("Everything would still compile.")} ${reach}`;
 }

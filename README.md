@@ -2,8 +2,10 @@
 
 Know what a change will affect **before** you make it.
 
-Change Blindspot builds verified knowledge about a TypeScript or JavaScript repository with the
-TypeScript compiler, and will expose it to developers and to Claude Code through MCP. The analysis
+*[En français](README.fr.md)*
+
+Change Blindspot builds verified knowledge about a Python, TypeScript or JavaScript repository with Pyright
+and the TypeScript compiler, and gives it to developers and to Claude Code. The analysis
 is deterministic and local. It needs no AI, never runs the code it reads, and reports what it
 cannot resolve instead of guessing.
 
@@ -33,6 +35,7 @@ You need [uv](https://docs.astral.sh/uv/), Git, Node.js 22.13 or later, and a co
 ```
 uv sync
 npm ci --ignore-scripts --prefix src/change_blindspot/parser/extractor
+npm ci --ignore-scripts --prefix src/change_blindspot/parser/pyright
 uv run python -m change_blindspot doctor
 ```
 
@@ -69,6 +72,7 @@ that depends on the target. Your files are not touched.
 | Rename | `simulate PATH computeTax --rename taxFor` |
 | Signature | `simulate PATH computeTax --signature "(amount: number, rate: number)"` |
 | Return type | `simulate PATH Repository.save --return-type "Promise<void>"` |
+| In Python | `simulate PATH compute_tax --signature "(amount: float, rate: float) -> float"` |
 | Remove an import | `simulate PATH src/pricing/total.ts --remove-import ./tax` |
 
 `simulate` and `impact` give a risk score from 0 to 100 with its reasons. It is a heuristic that helps
@@ -141,6 +145,18 @@ they say.
 
 The [demonstration](docs/demo.md) is a guided tour of ten minutes.
 
+## Languages
+
+| | Read | Notes |
+|---|---|---|
+| Python | `.py` | Types come from Pyright. Annotated code gives the best results. pytest tests and fixtures are known |
+| TypeScript | `.ts`, `.tsx`, `.mts`, `.cts` | The most precise |
+| JavaScript | `.js`, `.jsx`, `.mjs`, `.cjs` | More calls stay unknown |
+
+Messages are in French or English, after your system. Choose with `--lang fr`, with the variable
+`BLINDSPOT_LANG`, or in the settings of the dashboard. When something unexpected happens, the message is short
+and the details go to `~/.change-blindspot/crash.log`.
+
 ## Use from Claude Code
 
 Install as above, then create `.mcp.json` at the root of the project you want to analyse, with the path of
@@ -185,6 +201,7 @@ uv run python scripts/crosscheck.py PATH
 node scripts/crosscheck-references.cjs scan.json
 uv run python scripts/crosscheck_changes.py PATH
 uv run python scripts/crosscheck_simulation.py PATH TSCONFIG
+uv run python scripts/crosscheck_python.py PATH
 ```
 
 ```
@@ -196,8 +213,9 @@ npm run test:e2e --prefix dashboard
 The first line updates the contract between the API and the dashboard. The end-to-end tests drive the built
 dashboard in an installed Edge or Chrome.
 
-The last four commands of the first block check the engine on any repository: declarations against Tree-sitter,
-references against the "find all references" feature of TypeScript, changes against `git diff`, and simulations against `tsc` on an edited copy.
+The last five commands of the first block check the engine on any repository: declarations against Tree-sitter,
+references against the "find all references" feature of TypeScript, changes against `git diff`, and simulations against
+`tsc` and the `pyright` command on an edited copy.
 
 ## Read more
 

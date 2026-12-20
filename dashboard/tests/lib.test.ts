@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { failureText, type Affected, type Dependency } from "../lib/api.ts";
-import { fileOf, place, plural, shortName, when } from "../lib/format.ts";
+import { fileOf, place, plural, sentence, shortName, when } from "../lib/format.ts";
+import { FRENCH } from "../lib/fr.ts";
+import { preferredLanguage, setLanguage, t } from "../lib/i18n.ts";
 import { buildImpactGraph } from "../lib/impact-graph.ts";
+import { signatureOf } from "../lib/signature.ts";
 
 const edge = (source: string, target: string, status: "confirmed" | "potential" = "confirmed"): Dependency => ({
   source, target, relation: "calls", file: fileOf(source), lines: [1], status,
@@ -22,6 +26,51 @@ test("names are shortened without losing what tells them apart", () => {
   assert.equal(place("a.ts", [3, 9]), "a.ts:3,9");
   assert.equal(plural(1, "test"), "1 test");
   assert.equal(plural(1200, "test"), "1,200 tests");
+});
+
+test("every text of the interface has a French translation", () => {
+  const sources = ["app", "components", "lib"].flatMap((folder) =>
+    (readdirSync(folder, { recursive: true }) as string[])
+      .filter((f) => /\.tsx?$/.test(f) && !/fr\.ts|api-types|^ui/.test(f))
+      .map((f) => readFileSync(`${folder}/${f}`, "utf8")),
+  );
+  const used = new Set<string>();
+  for (const source of sources) {
+    for (const m of source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)+)"/g)) used.add(m[1]!);
+    for (const m of source.matchAll(/\bt\([^"()]+\? "([^"]+)" : "([^"]+)"/g)) used.add(m[1]!).add(m[2]!);
+    for (const m of source.matchAll(/(?:label|title|field): "([^"]+)"/g)) used.add(m[1]!);
+    for (const m of source.matchAll(/\["[a-z_]+", "([A-Z][^"]+)"\]/g)) used.add(m[1]!);
+    for (const m of source.matchAll(/plural\([^,]+(?:\([^)]*\))?[^,]*, "([^"]+)"(?:, "([^"]+)")?\)/g)) {
+      used.add(m[1]!).add(m[2] ?? `${m[1]}s`);
+    }
+  }
+  assert.ok(used.size > 180, `only ${used.size} texts found`);
+  assert.deepEqual([...used].filter((text) => !(text in FRENCH)), []);
+});
+
+test("French follows its own rules", () => {
+  setLanguage("fr");
+  try {
+    assert.equal(plural(0, "test"), "0 test");
+    assert.equal(plural(2, "analysis", "analyses"), "2 analyses");
+    assert.equal(t("Remove {0}", "computeTax"), "Retirer computeTax");
+    assert.equal(sentence("missing_tests"), "Tests manquants");
+    assert.equal(when("2026-12-18T09:05:00", new Date("2026-12-20T15:00:00")), "18 déc., 09:05");
+  } finally {
+    setLanguage("en");
+  }
+  assert.equal(preferredLanguage(null, "fr-FR"), "fr");
+  assert.equal(preferredLanguage("en", "fr-FR"), "en");
+  assert.equal(preferredLanguage("auto", "de"), "en");
+});
+
+test("signatures follow the language of the file", () => {
+  const symbol = {
+    file: "a.py", kind: "function", return_type: "int",
+    parameters: [{ name: "a", type: "int", optional: true, rest: false, has_default: true }, { name: "*b", type: null, optional: false, rest: true, has_default: false }],
+  } as Parameters<typeof signatureOf>[0];
+  assert.equal(signatureOf(symbol), "(a: int = ..., *b) -> int");
+  assert.equal(signatureOf({ ...symbol, file: "a.ts", parameters: [symbol.parameters![0]!] }), "(a?: int): int");
 });
 
 test("dates are relative only when recent", () => {

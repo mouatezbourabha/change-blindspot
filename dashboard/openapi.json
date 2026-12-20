@@ -987,7 +987,7 @@
       "title": "Line"
      },
      "code": {
-      "type": "integer",
+      "type": "string",
       "title": "Code"
      },
      "message": {
@@ -1104,7 +1104,8 @@
      "syntax",
      "module_resolution",
      "type_checker",
-     "dispatch"
+     "dispatch",
+     "fixture"
     ],
     "title": "Detection"
    },

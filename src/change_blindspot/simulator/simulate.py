@@ -12,6 +12,7 @@ from pathlib import Path
 from ..analyzer.impact import Version, analyze
 from ..errors import SimulationError
 from ..graph import DependencyGraph
+from ..i18n import current
 from ..models import (
     CompileError,
     Dependency,
@@ -23,6 +24,8 @@ from ..models import (
     TraversalLimits,
 )
 from ..parser import TypeCheck, type_check_change
+from ..parser.python import type_check_python_change
+from ..scanner import decode
 
 MAX_FILES_CHECKED = 500
 
@@ -54,14 +57,15 @@ def simulate(
         raise SimulationError("This change applies to a symbol, not to a file.")
     file = graph.file_of(target)
     importers = graph.importers(file)
-    check = type_check_change(
-        Path(scan.root),
-        list(graph.files),
-        file,
-        importers[:MAX_FILES_CHECKED],
-        {**scenario.model_dump(mode="json"), "symbol": target.partition("#")[2]},
-        timeout,
-    )
+    root = Path(scan.root)
+    to_check = importers[:MAX_FILES_CHECKED]
+    change = {**scenario.model_dump(mode="json"), "symbol": target.partition("#")[2]}
+    if graph.files[file].language == "python":
+        texts = {p: decode((root / p).read_bytes()) for p in (file, *to_check)}
+        check = type_check_python_change(root, texts, file, to_check, change, timeout, current())
+    else:
+        files = [p for p, f in graph.files.items() if f.language != "python"]
+        check = type_check_change(root, files, file, to_check, change, timeout, current())
     errors = _errors(check, graph, target)
 
     # Without an import, what matters is the code that needed it.
@@ -164,11 +168,16 @@ def _limitations(
     scan: ScanResult, graph: DependencyGraph, target: str, check: TypeCheck
 ) -> list[str]:
     found = ["Nothing was executed: this is a type check, which says nothing about behaviour."]
-    if graph.files[graph.file_of(target)].language in ("javascript", "jsx"):
+    language = graph.files[graph.file_of(target)].language
+    if language == "python":
+        found.append(
+            "The target is Python: without annotations, Pyright accepts most uses of a parameter."
+        )
+    if language in ("javascript", "jsx"):
         found.append(
             "The target is JavaScript: without annotations, the compiler accepts most calls."
         )
-    if any(w.code == "dependencies_not_installed" for w in scan.warnings):
+    if language != "python" and any(w.code == "dependencies_not_installed" for w in scan.warnings):
         found.append("Packages are not installed: errors that involve their types are missed.")
     if not check.valid_syntax:
         found.append("The edit leaves invalid syntax around the target: read errors with care.")

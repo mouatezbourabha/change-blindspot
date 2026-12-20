@@ -22,8 +22,9 @@ from . import outputs as out
 from . import tools
 
 INSTRUCTIONS = """\
-Change Blindspot analyses TypeScript and JavaScript repositories with the TypeScript compiler. Use \
-it before changing code, to find what a change may affect, and after, to check what was affected.
+Change Blindspot analyses Python, TypeScript and JavaScript repositories with their type checkers, \
+Pyright and the TypeScript compiler. Use it before changing code, to find what a change may \
+affect, and after, to check what was affected.
 
 - Before an edit: simulate_change tells what would stop compiling; get_dependencies tells who uses \
 a symbol.
@@ -107,7 +108,7 @@ def scan_repository(
     offset: Annotated[int, Field(ge=0, description="Files and symbols to skip.")] = 0,
     limit: Limit = 50,
 ) -> out.ScanOutput:
-    """List the files, modules and symbols of a TypeScript or JavaScript repository.
+    """List the files, modules and symbols of a Python, TypeScript or JavaScript repository.
 
     Also gives the number of dependencies of each kind, import cycles, imports and calls that the
     compiler cannot resolve, and statistics for the whole repository. Use it to discover a
@@ -164,13 +165,16 @@ def simulate_change(
     new_name: Annotated[str | None, Field(description="For rename.")] = None,
     new_signature: Annotated[
         str | None,
-        Field(description="For signature: '(id: string, count?: number): Order'."),
+        Field(
+            description="For signature: '(id: string, count?: number): Order', or in Python '(id: str, count: int = 0) -> Order'."
+        ),
     ] = None,
     new_return_type: Annotated[
-        str | None, Field(description="For return_type: 'Promise<void>'.")
+        str | None, Field(description="For return_type: 'Promise<void>', or 'int | None'.")
     ] = None,
     module_specifier: Annotated[
-        str | None, Field(description="For remove_import: './tax', as written in the file.")
+        str | None,
+        Field(description="For remove_import: './tax' or 'shop.tax', as written in the file."),
     ] = None,
     max_depth: MaxDepth = 10,
     limit: Limit = 30,

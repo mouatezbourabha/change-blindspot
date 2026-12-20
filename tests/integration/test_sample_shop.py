@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+from pathlib import Path
 
 from change_blindspot import cli
 from change_blindspot.cache import cache
@@ -17,6 +18,7 @@ from change_blindspot.models import (
     TypeSource,
 )
 
+FIXTURES = Path(__file__).parent.parent / "fixtures"
 CALLABLE = {
     SymbolKind.FUNCTION,
     SymbolKind.METHOD,
@@ -80,6 +82,21 @@ def test_dependencies(sample, expected):
     assert rendered == expected("sample-shop.dependencies.txt")
 
 
+def test_python_shop(expected):
+    """The same shop in Python: symbols, then dependencies, reviewed against the sources."""
+    scan = scan_repository(FIXTURES / "sample-shop-py")
+    rendered = [render_symbol(s) for s in scan.symbols]
+    rendered += [
+        f"{d.source} {d.relation} {d.target} @ {','.join(map(str, d.lines))}"
+        for d in scan.dependencies
+    ]
+    assert rendered == expected("sample-shop-py.txt")
+    assert [(c.source, c.name, c.reason) for c in scan.unresolved_calls] == [
+        ("shop/checkout.py#plugin", "save", "untyped_receiver")
+    ]
+    assert [i.reason for i in scan.unresolved_imports] == ["computed_specifier"]
+
+
 def test_unresolved_calls(sample):
     assert [(c.source, c.name, c.reason, c.line) for c in sample.unresolved_calls] == [
         ("src/legacy/format.js#formatters.upper", "toUpperCase", "untyped_receiver", 12),
@@ -112,8 +129,8 @@ def test_a_return_type_change_that_the_compiler_does_not_fully_catch(sample):
     )
     report = simulate_change(sample.root, scenario)
     assert [(e.symbol, e.line, e.code) for e in report.errors] == [
-        ("src/repositories/memory.ts#MemoryRepository.save", 7, 2416),
-        ("tests/checkout.test.ts#test:marks the order as paid", 9, 2345),
+        ("src/repositories/memory.ts#MemoryRepository.save", 7, "TS2416"),
+        ("tests/checkout.test.ts#test:marks the order as paid", 9, "TS2345"),
     ]
     (missed,) = report.unflagged_uses
     assert (missed.source, missed.lines) == (

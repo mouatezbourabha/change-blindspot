@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { t, tCode } from "@/lib/i18n";
 
 /** Says what is going on, and for how long: a first scan of a large repository takes a while. */
 export function Loading({ label }: { label: string }) {
@@ -18,7 +19,7 @@ export function Loading({ label }: { label: string }) {
       {seconds >= 2 && <p className="text-sm">{seconds} s</p>}
       {seconds >= 8 && (
         <p className="mt-1 max-w-md text-sm">
-          The first scan of a large repository can take a minute. It is reused until a file changes.
+          {t("The first scan of a large repository can take a minute. It is reused until a file changes.")}
         </p>
       )}
     </div>
@@ -39,7 +40,7 @@ export function Failure({
       <p className="text-sm whitespace-pre-wrap">{error.message}</p>
       {retry && (
         <Button variant="outline" size="sm" className="mt-2" onClick={retry}>
-          Try again
+          {t("Try again")}
         </Button>
       )}
     </div>
@@ -83,7 +84,7 @@ export function Certainty({ status }: { status: string }) {
           status === "confirmed" ? "bg-quiet" : "border-dashed",
         )}
       />
-      {status}
+      {tCode(status)}
     </span>
   );
 }

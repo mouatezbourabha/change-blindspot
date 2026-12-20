@@ -34,12 +34,15 @@ from .models import (
     Version,
 )
 from .parser import Overlay, extract
+from .parser.bridge import ExtractedFile
+from .parser.python import extract_python
 from .recommender import recommend_tests
 from .risk import assess
 from .scanner import (
     Discovery,
     FileTree,
     WorkingTree,
+    decode,
     discover,
     is_secret_name,
     resolve_repository,
@@ -48,7 +51,12 @@ from .scanner.discovery import MAX_SUPPORTING_BYTES, SUPPORTING_NAME
 from .simulator import simulate
 from .vcs import CommitTree, GitRepository
 
-CONFIGURATION = re.compile(r"(^|/)(package|[jt]sconfig[^/]*)\.json$")
+CONFIGURATION = re.compile(
+    r"(^|/)((package|[jt]sconfig[^/]*|pyrightconfig)\.json|pyproject\.toml|requirements[^/]*\.txt)$"
+)
+
+
+PYTHON = "python"
 
 
 @dataclass(frozen=True)
@@ -225,13 +233,6 @@ def _overlay(tree: CommitTree, discovery: Discovery) -> Overlay:
     return Overlay(texts, others)
 
 
-def decode(content: bytes) -> str:
-    """Decode a source file as TypeScript does: UTF-8 unless a byte order mark says otherwise."""
-    if content.startswith((b"\xff\xfe", b"\xfe\xff")):
-        return content.decode("utf-16", "replace")
-    return content.decode("utf-8-sig", "replace")
-
-
 def open_graph(
     path: str | Path, config: ScanConfig | None = None
 ) -> tuple[ScanResult, DependencyGraph]:
@@ -252,8 +253,7 @@ def _scan_now(
     started = time.perf_counter()
     event(logging.INFO, "scan_started", root=str(root), from_git=overlay is not None)
     paths = [f.path for f in discovery.files]
-    extraction = extract(root, paths, config.timeout_seconds, overlay) if paths else None
-    extracted = {f.path: f for f in extraction.files} if extraction else {}
+    extracted, extraction_warnings = _extract(root, discovery, config, overlay)
     ordered = [extracted[p] for p in paths if p in extracted]
 
     with_tests = {f.path for f in ordered if any(s.kind is SymbolKind.TEST for s in f.symbols)}
@@ -275,7 +275,8 @@ def _scan_now(
     exports = tuple(e for f in ordered for e in f.exports)
     dependencies = tuple(d for f in ordered for d in f.dependencies)
     unresolved_calls = tuple(c for f in ordered for c in f.unresolved_calls)
-    warnings = [*(extraction.warnings if extraction else ()), *_warnings(root, bool(paths))]
+    has_javascript = any(f.language != PYTHON for f in discovery.files)
+    warnings = [*extraction_warnings, *_warnings(root, bool(paths), has_javascript)]
 
     result = ScanResult(
         root=str(root),
@@ -313,10 +314,40 @@ def _scan_now(
     return result.model_copy(update={"fingerprint": _fingerprint(result)})
 
 
-def _warnings(root: Path, has_files: bool) -> Iterable[ScanWarning]:
+def _extract(
+    root: Path, discovery: Discovery, config: ScanConfig, overlay: Overlay | None
+) -> tuple[dict[str, ExtractedFile], list[ScanWarning]]:
+    """Each language has its own extractor, and all give the same kind of result."""
+    files: dict[str, ExtractedFile] = {}
+    warnings: list[ScanWarning] = []
+    python = [f.path for f in discovery.files if f.language == PYTHON]
+    others = [f.path for f in discovery.files if f.language != PYTHON]
+    if others:
+        extraction = extract(root, others, config.timeout_seconds, overlay)
+        files.update((f.path, f) for f in extraction.files)
+        warnings += extraction.warnings
+    if python:
+        texts = overlay.texts if overlay else None
+        found, notes = extract_python(
+            root,
+            {p: texts[p] if texts else decode((root / p).read_bytes()) for p in python},
+            [s.path for s in discovery.skipped],
+            config.timeout_seconds,
+            from_disk=overlay is None,
+        )
+        files.update((f.path, f) for f in found)
+        warnings += notes
+    return files, warnings
+
+
+def _warnings(root: Path, has_files: bool, has_javascript: bool) -> Iterable[ScanWarning]:
     if not has_files:
         yield ScanWarning(code="no_source_files", message="No source file was found.")
-    elif (root / "package.json").is_file() and not (root / "node_modules").is_dir():
+    elif (
+        has_javascript
+        and (root / "package.json").is_file()
+        and not (root / "node_modules").is_dir()
+    ):
         yield ScanWarning(
             code="dependencies_not_installed",
             message="node_modules is missing: types coming from packages are unknown.",

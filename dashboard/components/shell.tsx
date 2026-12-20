@@ -9,6 +9,7 @@ import { RepositoryProvider } from "@/components/repository";
 import { Failure, Loading } from "@/components/states";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { preferredLanguage, setLanguage, t } from "@/lib/i18n";
 
 const PAGES = [
   { href: "/", label: "Overview", icon: LayoutList },
@@ -42,7 +43,7 @@ function ThemeToggle() {
   return (
     <button onClick={toggle} className="flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-quiet hover:text-ink">
       <Icon className="size-4" strokeWidth={1.6} />
-      <span className="max-md:sr-only">{dark ? "Light theme" : "Dark theme"}</span>
+      <span className="max-md:sr-only">{dark ? t("Light theme") : t("Dark theme")}</span>
     </button>
   );
 }
@@ -50,6 +51,15 @@ function ThemeToggle() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const [choosing, setChoosing] = useState(false);
+  // The pages are built in English. The language is known here, before anything is loaded.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const language = preferredLanguage(localStorage.getItem("language"), navigator.language);
+    setLanguage(language);
+    document.documentElement.lang = language;
+    setReady(true);
+  }, []);
+  if (!ready) return null;
   return (
     <RepositoryProvider>
       {({ data: settings, error, reload }) => {
@@ -60,18 +70,18 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <aside className="flex items-center gap-3 border-line px-3 py-2.5 max-md:border-b md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:gap-0 md:border-r md:py-5">
               <Link href="/" className="flex items-center gap-2.5 px-2 font-semibold">
                 <Mark />
-                <span className="max-sm:sr-only">Change Blindspot</span>
+                <span className="max-sm:sr-only">{t("Change Blindspot")}</span>
               </Link>
               <Dialog open={choosing} onOpenChange={setChoosing}>
                 <DialogTrigger className="flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-sm text-quiet hover:bg-raised hover:text-ink md:mt-5">
                   <FolderOpen className="size-4 shrink-0" strokeWidth={1.6} />
-                  <span className="truncate">{name ?? "Open a repository"}</span>
+                  <span className="truncate">{name ?? t("Open a repository")}</span>
                 </DialogTrigger>
                 <DialogContent>
                   <DialogHeader>
-                    <DialogTitle>Open a repository</DialogTitle>
+                    <DialogTitle>{t("Open a repository")}</DialogTitle>
                     <DialogDescription>
-                      A folder on this computer. It is read, never modified or uploaded.
+                      {t("A folder on this computer. It is read, never modified or uploaded.")}
                     </DialogDescription>
                   </DialogHeader>
                   <OpenRepository
@@ -83,7 +93,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </DialogContent>
               </Dialog>
               <nav
-                aria-label="Pages"
+                aria-label={t("Pages")}
                 className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:flex max-md:justify-around max-md:border-t max-md:border-line max-md:bg-ground max-md:pb-1 md:mt-5 md:flex md:flex-col md:gap-0.5"
               >
                 {PAGES.map(({ href, label, icon: Icon }) => {
@@ -99,7 +109,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       )}
                     >
                       <Icon className={cn("size-4", active && "text-origin")} strokeWidth={1.6} />
-                      {label}
+                      {t(label)}
                     </Link>
                   );
                 })}
@@ -112,16 +122,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
               {error ? (
                 <Failure error={error} retry={reload} />
               ) : !settings ? (
-                <Loading label="Starting" />
+                <Loading label={t("Starting")} />
               ) : repository || path.startsWith("/settings") ? (
                 // A new repository means new data everywhere.
                 <div key={repository}>{children}</div>
               ) : (
                 <div className="mx-auto max-w-xl pt-[12vh]">
-                  <h1>Which repository do you want to change?</h1>
+                  <h1>{t("Which repository do you want to change?")}</h1>
                   <p className="mt-2 mb-6 text-quiet">
-                    Change Blindspot reads a TypeScript or JavaScript project on this computer and shows
-                    what a change can affect, before you make it.
+                    {t("Change Blindspot reads a Python, TypeScript or JavaScript project on this computer and shows what a change can affect, before you make it.")}
                   </p>
                   <OpenRepository onOpened={reload} />
                 </div>

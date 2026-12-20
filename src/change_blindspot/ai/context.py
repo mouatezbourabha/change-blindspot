@@ -131,7 +131,7 @@ def _facts(
         where = name.place(e.file, [e.line])
         message = "" if name.anonymous else f" {redact(e.message)}"
         inside = " inside the changed symbol" if e.in_target else ""
-        yield "compile_error", "confirmed", f"{where}{inside}: TS{e.code}{message}"
+        yield "compile_error", "confirmed", f"{where}{inside}: {e.code}{message}"
     for b in impact.broken_uses:
         text = f"{name(b.source)} {b.relation} missing {name(b.missing)}"
         yield "broken_use", "confirmed", f"{text} at {name.place(b.file, b.lines)} (old version)"

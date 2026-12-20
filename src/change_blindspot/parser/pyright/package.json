@@ -1,0 +1,8 @@
+{
+  "name": "change-blindspot-pyright",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Python type checker used by the Python engine.",
+  "engines": { "node": ">=22.13" },
+  "dependencies": { "pyright": "1.1.414" }
+}

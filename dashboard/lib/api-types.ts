@@ -392,7 +392,7 @@ export interface components {
             /** Line */
             line: number;
             /** Code */
-            code: number;
+            code: string;
             /** Message */
             message: string;
             /** Symbol */
@@ -435,7 +435,7 @@ export interface components {
          * Detection
          * @enum {string}
          */
-        Detection: "syntax" | "module_resolution" | "type_checker" | "dispatch";
+        Detection: "syntax" | "module_resolution" | "type_checker" | "dispatch" | "fixture";
         /**
          * EvidenceItem
          * @description One fact established by the engine. The only things Claude is told.

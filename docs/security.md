@@ -6,6 +6,8 @@ Nothing leaves the machine unless you use `--explain`. Without it, the tool make
 |---|---|
 | Running code from the repository | Sources are parsed, never imported. tsconfig plugins are dropped. The compiler comes from this tool, never from the repository |
 | Writing to the repository | The compiler has no write function, and Node.js runs under `--permission` with read access only |
+| Running the Python of the repository | Pyright normally starts the interpreter it finds, perhaps one stored in the repository. Here it may not start any process |
+| File names that come from a commit | Those that could lead out of the temporary directory are left out |
 | Programs configured in Git | Diff drivers, filters, hooks and monitors can run commands. Only `rev-parse`, `merge-base`, `ls-tree` and `cat-file` are used, which run none of them |
 | Fetching from a remote | Lazy fetching of missing objects is disabled |
 | Reading outside the repository | Links are not followed, real paths are checked, and Node.js may read only the repository and the extractor |

@@ -15,6 +15,8 @@ const { extractSymbols } = require("./symbols.cjs");
 
 function main() {
   const request = JSON.parse(fs.readFileSync(0, "utf8"));
+  // TypeScript has its own translations, next to the compiler.
+  if (request.language === "fr") ts.validateLocaleAndSetLanguage("fr", ts.sys);
   const repo = createRepository(request.root, request.files, request.overlay);
   const isDeclared = createPackageIndex(repo);
   const files = [];

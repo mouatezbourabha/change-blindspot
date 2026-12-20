@@ -41,3 +41,10 @@ class WorkingTree:
 
     def read(self, path: str) -> bytes:
         return (self.root / path).read_bytes()
+
+
+def decode(content: bytes) -> str:
+    """Decode a source file the way compilers do: UTF-8 unless a byte order mark says otherwise."""
+    if content.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return content.decode("utf-16", "replace")
+    return content.decode("utf-8-sig", "replace")

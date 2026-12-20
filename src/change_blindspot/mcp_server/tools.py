@@ -129,7 +129,7 @@ def simulate(root: Path, scenario: Scenario, max_depth: int, limit: int) -> out.
     errors = [
         (
             e.in_target,
-            f"{e.file}:{e.line} in {e.symbol or 'top-level code'}: TS{e.code} {e.message}",
+            f"{e.file}:{e.line} in {e.symbol or 'top-level code'}: {e.code} {e.message}",
         )
         for e in report.errors
     ]

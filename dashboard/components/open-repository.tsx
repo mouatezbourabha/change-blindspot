@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/hooks/use-api";
 import { request, type Settings } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 export function OpenRepository({ onOpened }: { onOpened: () => void }) {
   const { settings } = useRepository();
@@ -26,7 +27,7 @@ export function OpenRepository({ onOpened }: { onOpened: () => void }) {
         void open(path.trim().replace(/^"|"$/g, ""));
       }}
     >
-      <Label htmlFor="repository-path">Folder</Label>
+      <Label htmlFor="repository-path">{t("Folder")}</Label>
       <div className="mt-2 flex gap-2">
         <Input
           id="repository-path"
@@ -39,13 +40,13 @@ export function OpenRepository({ onOpened }: { onOpened: () => void }) {
           required
         />
         <Button type="submit" disabled={busy || !path.trim()}>
-          Open
+          {t("Open")}
         </Button>
       </div>
       {error && <Failure error={error} className="mt-3" />}
       {others.length > 0 && (
         <div className="mt-5">
-          <p className="text-sm text-quiet">Opened before</p>
+          <p className="text-sm text-quiet">{t("Opened before")}</p>
           <ul className="mt-1">
             {others.map((r) => (
               <li key={r}>

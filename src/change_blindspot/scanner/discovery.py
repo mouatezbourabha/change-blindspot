@@ -26,6 +26,7 @@ LANGUAGES = {
     ".mjs": "javascript",
     ".cjs": "javascript",
     ".jsx": "jsx",
+    ".py": "python",
 }
 
 EXCLUDED_DIRECTORIES = frozenset(
@@ -33,7 +34,8 @@ EXCLUDED_DIRECTORIES = frozenset(
         ".cache", ".git", ".hg", ".idea", ".next", ".nuxt", ".output", ".parcel-cache",
         ".svelte-kit", ".svn", ".turbo", ".venv", ".vercel", ".vscode", ".yarn",
         "__generated__", "bower_components", "coverage", "dist", "generated",
-        "node_modules", "venv",
+        "node_modules", "venv", "__pycache__", ".eggs", ".ipynb_checkpoints", ".mypy_cache", ".nox",
+        ".pytest_cache", ".ruff_cache", ".tox", "site-packages",
     }
 )  # fmt: skip
 
@@ -46,14 +48,19 @@ SECRET_NAME = re.compile(
     r"^\.env($|[._-])|^(secret|secrets|credential|credentials)\.|\.(secret|secrets)\."
 )
 MAX_SUPPORTING_BYTES = 1_000_000
-SUPPORTING_NAME = re.compile(r"\.json$|\.d\.([^./]+\.)?[cm]?ts$")
+SUPPORTING_NAME = re.compile(
+    r"\.json$|\.d\.([^./]+\.)?[cm]?ts$|\.pyi$|^pyproject\.toml$|^setup\.cfg$"
+)
 """Files that are not analysed, but that the compiler may read."""
 DECLARATION_NAME = re.compile(r"\.d\.([^.]+\.)?[cm]?ts$")
 GENERATED_NAME = re.compile(
     r"\.min\.[cm]?js$|[.-]bundle\.[cm]?js$|\.(generated|gen)\.[cm]?[jt]sx?$"
 )
-GENERATED_MARKER = re.compile(rb"^\s*(//|/?\*+).*(@generated\b|DO NOT EDIT)", re.MULTILINE)
-TEST_PATH = re.compile(r"(^|/)__tests__/|\.(test|spec)\.[cm]?[jt]sx?$")
+GENERATED_MARKER = re.compile(rb"^\s*(//|#|/?\*+).*(@generated\b|DO NOT EDIT)", re.MULTILINE)
+TEST_PATH = re.compile(
+    r"(^|/)__tests__/|\.(test|spec)\.[cm]?[jt]sx?$"
+    r"|(^|/)(test_[^/]*|[^/]*_test|tests?|conftest)\.py$"
+)
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,6 @@
 import type { Affected, Dependency } from "./api.ts";
-import { fileOf, shortName } from "./format.ts";
+import { fileOf, plural, shortName } from "./format.ts";
+import { t } from "./i18n.ts";
 
 export type GraphNode = {
   id: string;
@@ -26,7 +27,7 @@ export interface ImpactGraph {
 }
 
 const count = (tests: number) =>
-  tests === 0 ? "set-up code" : tests === 1 ? "1 test" : `${tests} tests`;
+  tests === 0 ? t("set-up code") : plural(tests, "test");
 
 const COLUMN = 290;
 const ROW = 58;
@@ -58,7 +59,7 @@ export function buildImpactGraph(
   for (const a of components) {
     if (isTarget.has(a.id)) continue;
     drafts.push({
-      id: a.id, label: shortName(a.id), detail: a.id.includes("#") ? a.file : "imports it",
+      id: a.id, label: shortName(a.id), detail: a.id.includes("#") ? a.file : t("imports it"),
       role: "component", depth: a.depth, potential: a.status === "potential",
       breaks: broken.has(a.id), via: a.path.at(-1),
     });

@@ -20,7 +20,7 @@ def simulate(write):
 
 
 def places(report: SimulationReport, *, in_target: bool = False) -> list[tuple[str, int, int]]:
-    return [(e.file, e.line, e.code) for e in report.errors if e.in_target is in_target]
+    return [(e.file, e.line, int(e.code[2:])) for e in report.errors if e.in_target is in_target]
 
 
 @pytest.mark.parametrize(

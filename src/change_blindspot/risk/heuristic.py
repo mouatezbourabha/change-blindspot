@@ -112,7 +112,7 @@ def _compatibility(
             0.5 + 0.5 * _saturate(len(outside), 5),
             maximum,
             f"The compiler rejects the change in {_count(len(outside), 'place')}.",
-            (f"{e.file}:{e.line} TS{e.code} {e.message}" for e in outside),
+            (f"{e.file}:{e.line} {e.code} {e.message}" for e in outside),
         )
     if impact.broken_uses:
         return _factor(

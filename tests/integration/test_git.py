@@ -257,3 +257,41 @@ def test_commands(shop, capsys):
     assert cli.main(["impact", str(shop.root), "round", "--json", "-"]) == 0
     assert json.loads(capsys.readouterr().out)["targets"] == ["src/pricing/tax.ts#round"]
     assert cli.main(["impact", str(shop.root), "round", "--base", "HEAD"]) == 1
+
+
+@pytest.fixture
+def python_shop(tmp_path: Path) -> Shop:
+    root = Path(shutil.copytree(SAMPLE.parent / "sample-shop-py", tmp_path / "py"))
+    shop = Shop(root)
+    shop.git("init", "-q", "-b", "main")
+    shop.commit("first")
+    return shop
+
+
+def test_python_in_the_working_tree(python_shop):
+    python_shop.edit("shop/pricing/tax.py", "rate: float = RATE", "rate: float")
+    report = analyze_changes(python_shop.root)
+    (change,) = report.changes.symbols
+    assert change.details == ("parameter rate became required",)
+    assert change.after == "(amount: float, rate: float) -> float"
+    assert names(report.tests) == {"test:test_total", "test:TestStatus > test_paid"}
+
+
+def test_python_between_commits(python_shop):
+    """Types come from the files of each commit, not from those on disk."""
+    python_shop.edit("shop/checkout.py", "order.mark_paid()", "order.settle()")
+    python_shop.edit("shop/orders.py", "def mark_paid", "def settle")
+    python_shop.commit()
+    python_shop.git("rm", "-q", "shop/checkout.py")
+    python_shop.commit()
+    comparison = compare_versions(python_shop.root, "HEAD~2", "HEAD~1")
+    uses = {
+        (d.source, d.target)
+        for scan in (comparison.before, comparison.after)
+        for d in scan.dependencies
+        if d.relation == "calls" and d.target.startswith("shop/orders.py#Order.")
+    }
+    run = "shop/checkout.py#Checkout.run"
+    assert uses == {(run, "shop/orders.py#Order.mark_paid"), (run, "shop/orders.py#Order.settle")}
+    report = analyze_changes(python_shop.root, "HEAD~2", "HEAD~1")
+    assert report.broken_uses == ()

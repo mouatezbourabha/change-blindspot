@@ -190,9 +190,10 @@ def _difference(old: Symbol, new: Symbol) -> SymbolChange | None:
     details: list[str] = []
     incompatible = False
 
-    if [_shape(p) for p in old.parameters] != [_shape(p) for p in new.parameters]:
+    python = new.file.endswith(".py")
+    if _shapes(old, python) != _shapes(new, python):
         aspects.append(Aspect.SIGNATURE)
-        facts, incompatible = _parameter_changes(old.parameters, new.parameters)
+        facts, incompatible = _parameter_changes(old.parameters, new.parameters, python)
         details += facts
     if old.return_type != new.return_type and _is_reliable(old, new):
         aspects.append(Aspect.RETURN_TYPE)
@@ -242,16 +243,18 @@ def _is_reliable(old: Symbol, new: Symbol) -> bool:
     return old.hash != new.hash and bool(old.return_type and new.return_type)
 
 
-def _shape(p: Parameter) -> tuple[str | None, bool, bool]:
-    """What callers can observe. The name of a positional parameter is not part of it."""
-    return p.type, p.optional, p.rest
+def _shapes(s: Symbol, with_names: bool) -> list[tuple[str | None, bool, bool, str]]:
+    """What callers can observe. In Python they may pass a parameter by its name."""
+    return [(p.type, p.optional, p.rest, p.name if with_names else "") for p in s.parameters]
 
 
 def _parameter_changes(
-    old: tuple[Parameter, ...], new: tuple[Parameter, ...]
+    old: tuple[Parameter, ...], new: tuple[Parameter, ...], with_names: bool
 ) -> tuple[list[str], bool]:
     details: list[str] = []
     incompatible = False
+    if with_names:
+        return _named_changes(old, new)
     for a, b in zip(old, new, strict=False):
         if a.type != b.type:
             details.append(f"parameter {b.name}: {a.type or 'untyped'} -> {b.type or 'untyped'}")
@@ -274,13 +277,65 @@ def _parameter_changes(
     return details, incompatible
 
 
+def _named_changes(
+    old: tuple[Parameter, ...], new: tuple[Parameter, ...]
+) -> tuple[list[str], bool]:
+    """Python parameters are matched by name first, and by position when one was renamed."""
+    details: list[str] = []
+    incompatible = False
+    before = {p.name: p for p in old}
+    after = {p.name: p for p in new}
+    removed = [p for p in old if p.name not in after]
+    added = [p for p in new if p.name not in before]
+    for p in list(removed):
+        position = old.index(p)
+        twin = new[position] if position < len(new) else None
+        if twin in added and twin and twin.rest == p.rest:
+            details.append(f"parameter {p.name} renamed {twin.name}")
+            incompatible |= not p.rest
+            removed.remove(p)
+            added.remove(twin)
+    for name in before.keys() & after.keys():
+        a, b = before[name], after[name]
+        if a.type != b.type:
+            details.append(f"parameter {name}: {a.type or 'untyped'} -> {b.type or 'untyped'}")
+            incompatible |= b.type is not None
+        if a.optional != b.optional:
+            details.append(f"parameter {name} became {'optional' if b.optional else 'required'}")
+            incompatible |= a.optional
+    for p in removed:
+        details.append(f"parameter {p.name} removed")
+        incompatible = True
+    for p in added:
+        required = not (p.optional or p.rest)
+        details.append(f"{'required' if required else 'optional'} parameter {p.name} added")
+        incompatible |= required
+    common = [p.name for p in old if p.name in after]
+    if not details and common != [p.name for p in new if p.name in before]:
+        details.append("parameters reordered")
+        incompatible = True
+    return details, incompatible
+
+
 def signature(symbol: Symbol) -> str:
+    if symbol.file.endswith(".py"):
+        return _python_signature(symbol)
+
     def render(p: Parameter) -> str:
         name = ("..." if p.rest else "") + p.name + ("?" if p.optional else "")
         return f"{name}: {p.type}" if p.type else name
 
     result = f"({', '.join(map(render, symbol.parameters))})"
     return f"{result}: {symbol.return_type}" if symbol.return_type else result
+
+
+def _python_signature(symbol: Symbol) -> str:
+    def render(p: Parameter) -> str:
+        text = f"{p.name}: {p.type}" if p.type else p.name
+        return text + ((" = ..." if p.type else "=...") if p.has_default else "")
+
+    result = f"({', '.join(map(render, symbol.parameters))})"
+    return f"{result} -> {symbol.return_type}" if symbol.return_type else result
 
 
 def _match_renames(

@@ -1,6 +1,7 @@
 import type { RiskReport } from "@/lib/api";
 import { sentence } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 export const riskTone = (category: string) =>
   category === "low" ? "text-covered" : category === "moderate" ? "text-caution" : "text-breaks";
@@ -11,7 +12,7 @@ export function Risk({ risk }: { risk: RiskReport }) {
     <div>
       <p className="flex items-baseline gap-2">
         <span className="text-[34px] leading-none font-semibold">{risk.score}</span>
-        <span className="text-quiet">of 100</span>
+        <span className="text-quiet">{t("of 100")}</span>
         <span className={cn("ml-auto font-medium", riskTone(risk.category))}>{sentence(risk.category)}</span>
       </p>
       <ul className="mt-4 space-y-2.5">
@@ -41,8 +42,7 @@ export function Risk({ risk }: { risk: RiskReport }) {
         ))}
       </ul>
       <p className="mt-4 text-sm text-quiet">
-        A heuristic to decide what to look at first, not the probability of a bug. Select a factor for its
-        evidence.
+        {t("A heuristic to decide what to look at first, not the probability of a bug. Select a factor for its evidence.")}
       </p>
     </div>
   );

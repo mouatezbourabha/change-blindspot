@@ -62,7 +62,7 @@ function simulate(repo, groups, { file, check, change }) {
         const message = repo.scrub(ts.flattenDiagnosticMessageText(d.messageText, " "));
         const original = path === file ? sf : source;
         const line = original.getLineAndCharacterOfPosition(Math.min(start, original.end)).line + 1;
-        found.set(`${path}\n${d.code}\n${start}\n${message}`, { file: path, line, code: d.code, message });
+        found.set(`${path}\n${d.code}\n${start}\n${message}`, { file: path, line, code: `TS${d.code}`, message });
       }
     }
     return found;

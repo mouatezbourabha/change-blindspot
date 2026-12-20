@@ -66,7 +66,7 @@ class Extraction(Model):
 class TypeErrorFound(Model):
     file: str
     line: int
-    code: int
+    code: str
     message: str
 
 
@@ -84,7 +84,7 @@ class ExtractorInfo:
     typescript_version: str
 
 
-def _find_node(repository: Path | None) -> str:
+def find_node(repository: Path | None) -> str:
     try:
         node = find_executable("node", NODE_VARIABLE, repository)
     except PermissionError as error:
@@ -96,13 +96,13 @@ def _find_node(repository: Path | None) -> str:
     return node
 
 
-def _environment() -> dict[str, str]:
+def node_environment() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k.upper() in PASSED_VARIABLES}
 
 
 def check_extractor(repository: Path | None = None) -> ExtractorInfo:
     """Check that Node.js and the TypeScript compiler are usable."""
-    node = _find_node(repository)
+    node = find_node(repository)
     try:
         version = subprocess.run(  # noqa: S603
             [node, "--version"],
@@ -110,7 +110,7 @@ def check_extractor(repository: Path | None = None) -> ExtractorInfo:
             text=True,
             timeout=30,
             check=True,
-            env=_environment(),
+            env=node_environment(),
             cwd=EXTRACTOR_DIR,
         ).stdout.strip()
     except (OSError, subprocess.SubprocessError) as error:
@@ -147,12 +147,14 @@ def type_check_change(
     check: list[str],
     change: dict[str, Any],
     timeout: float,
+    language: str = "en",
 ) -> TypeCheck:
     """Apply a change to ``file`` in memory and return the errors it adds in ``check``."""
     request = {
         "root": str(root),
         "files": files,
         "simulation": {"file": file, "check": check, "change": change},
+        "language": language,
     }
     response = _run(root, request, timeout)
     if "unsupported" in response:
@@ -178,7 +180,7 @@ def _run(root: Path, request: dict[str, Any], timeout: float) -> dict[str, Any]:
             input=json.dumps(request).encode(),
             capture_output=True,
             timeout=timeout,
-            env=_environment(),
+            env=node_environment(),
             cwd=EXTRACTOR_DIR,
         )
     except subprocess.TimeoutExpired as error:

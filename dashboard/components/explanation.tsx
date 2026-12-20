@@ -7,6 +7,7 @@ import { Failure, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/hooks/use-api";
 import { request, type ExplanationContext, type ExplanationResult } from "@/lib/api";
+import { t } from "@/lib/i18n";
 
 const SECTIONS = [
   ["summary", "Summary"],
@@ -30,14 +31,14 @@ export function Explanation({ analysis }: { analysis: string }) {
   if (!settings?.ai_enabled) {
     return (
       <p className="text-sm text-quiet">
-        Claude can explain this report from its facts, never from your source code. It is turned off.{" "}
+        {t("Claude can explain this report from its facts, never from your source code. It is turned off.")}{" "}
         <Link href="/settings/#explanations" className="text-ink underline underline-offset-4">
-          Open the settings
+          {t("Open the settings")}
         </Link>
       </p>
     );
   }
-  if (explain.busy) return <Loading label="Claude is reading the facts" />;
+  if (explain.busy) return <Loading label={t("Claude is reading the facts")} />;
   if (result?.explanation) {
     const facts = new Map(result.context.evidence.map((e) => [e.id, e.text]));
     return (
@@ -46,13 +47,13 @@ export function Explanation({ analysis }: { analysis: string }) {
           const statements = result.explanation?.[key] ?? [];
           return statements.length ? (
             <div key={key}>
-              <h3 className="text-sm font-medium text-quiet">{title}</h3>
+              <h3 className="text-sm font-medium text-quiet">{t(title)}</h3>
               <ul className="mt-1.5 space-y-2">
                 {statements.map((s) => (
                   <li key={s.text} className="max-w-[75ch]">
                     {s.text}{" "}
                     {s.basis === "hypothesis" ? (
-                      <span className="text-sm text-caution">Hypothesis</span>
+                      <span className="text-sm text-caution">{t("Hypothesis")}</span>
                     ) : (
                       <span className="code text-quiet">
                         {s.evidence.map((id) => (
@@ -67,25 +68,23 @@ export function Explanation({ analysis }: { analysis: string }) {
           ) : null;
         })}
         <p className="text-sm text-quiet">
-          Written by {result.model} from {result.context.evidence.length} facts. References were checked,
-          the reasoning was not.
+          {t("Written by")} {result.model} {t("from")} {result.context.evidence.length} {t("facts. References were checked, the reasoning was not.")}
           {(result.rejected ?? []).length > 0 &&
-            ` ${(result.rejected ?? []).length} statements were removed because they mentioned something unknown.`}
+            ` ${t("{0} statements were removed because they mentioned something unknown.", (result.rejected ?? []).length)}`}
         </p>
       </div>
     );
   }
   return (
     <div>
-      {result && <p role="alert" className="mb-3 text-sm">No explanation: {result.message}</p>}
+      {result && <p role="alert" className="mb-3 text-sm">{t("No explanation:")} {result.message}</p>}
       {(preview.error ?? explain.error) && (
         <Failure error={(preview.error ?? explain.error)!} className="mb-3" />
       )}
       {context ? (
         <>
           <p className="text-sm">
-            These {context.evidence.length} facts would be sent to the Claude API, with fixed
-            instructions and nothing else.
+            {t("These")} {context.evidence.length} {t("facts would be sent to the Claude API, with fixed instructions and nothing else.")}
           </p>
           <ol className="my-3 max-h-64 overflow-auto rounded-md border border-line bg-ground p-3">
             {context.evidence.map((e) => (
@@ -95,7 +94,7 @@ export function Explanation({ analysis }: { analysis: string }) {
             ))}
           </ol>
           <Button size="sm" onClick={async () => setResult(await explain.start())}>
-            Send and explain
+            {t("Send and explain")}
           </Button>
         </>
       ) : (
@@ -105,7 +104,7 @@ export function Explanation({ analysis }: { analysis: string }) {
           disabled={preview.busy}
           onClick={async () => setContext(await preview.start())}
         >
-          Show what Claude would receive
+          {t("Show what Claude would receive")}
         </Button>
       )}
     </div>

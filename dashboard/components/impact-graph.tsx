@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { buildImpactGraph, type GraphNode } from "@/lib/impact-graph";
 import type { Affected } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 type ComponentNode = Node<GraphNode & { chosen: boolean }, "component">;
 
@@ -25,7 +26,7 @@ function ComponentBox({ data }: NodeProps<ComponentNode>) {
         {data.label}
       </p>
       <p className="truncate text-[11px] leading-tight text-quiet" title={data.detail}>
-        {data.breaks ? "no longer compiles" : data.detail}
+        {data.breaks ? t("no longer compiles") : data.detail}
       </p>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
@@ -55,7 +56,7 @@ export function ImpactGraph({
     width: 230,
     height: 44,
     data: { ...n, chosen: n.id === chosen },
-    ariaLabel: `${n.label}, ${n.role === "target" ? "changed" : `${n.depth} steps away`}`,
+    ariaLabel: `${n.label}, ${n.role === "target" ? t("changed") : t("{0} steps away", n.depth)}`,
   }));
   const edges: Edge[] = graph.edges.map((e) => ({
     id: e.id,
@@ -86,14 +87,14 @@ export function ImpactGraph({
         </ReactFlow>
       </div>
       <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-quiet">
-        <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-origin align-[-1px]" />changed</span>
-        <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-input align-[-1px]" />depends on it</span>
-        <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-dashed border-input align-[-1px]" />potentially</span>
-        <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-input bg-raised align-[-1px]" />test file</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-origin align-[-1px]" />{t("changed")}</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-input align-[-1px]" />{t("depends on it")}</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-dashed border-input align-[-1px]" />{t("potentially")}</span>
+        <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-input bg-raised align-[-1px]" />{t("test file")}</span>
         {broken.size > 0 && (
-          <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-breaks align-[-1px]" />no longer compiles</span>
+          <span><i className="mr-1.5 inline-block h-2.5 w-4 rounded-xs border border-breaks align-[-1px]" />{t("no longer compiles")}</span>
         )}
-        {graph.hidden > 0 && <span>{graph.hidden} farther components are only in the list.</span>}
+        {graph.hidden > 0 && <span>{graph.hidden} {t("farther components are only in the list.")}</span>}
       </p>
     </div>
   );

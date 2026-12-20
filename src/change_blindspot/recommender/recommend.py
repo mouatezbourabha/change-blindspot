@@ -27,6 +27,7 @@ from ..models import (
 )
 
 MAX_MISSING = 20
+LISTS = ("list[", "sequence[")
 TESTABLE = frozenset(
     {
         SymbolKind.FUNCTION,
@@ -159,7 +160,7 @@ def _from_signature(s: Symbol) -> Iterable[SuggestedCase]:
                 reason="It is a rest parameter.",
                 evidence=where,
             )
-        elif p.type and p.type.endswith("[]"):
+        elif p.type and (p.type.endswith("[]") or p.type.lower().startswith(LISTS)):
             yield SuggestedCase(
                 symbol=s.id,
                 title=f"Call {_name(s.id)} with an empty `{p.name}`.",
@@ -167,17 +168,20 @@ def _from_signature(s: Symbol) -> Iterable[SuggestedCase]:
                 evidence=where,
             )
     parts = {part.strip() for part in (s.return_type or "").split("|")}
-    if absent := sorted(parts & {"undefined", "null"}):
+    if (s.return_type or "").startswith(("Optional[", "typing.Optional[")):
+        parts.add("None")
+    if absent := sorted(parts & {"undefined", "null", "None"}):
         yield SuggestedCase(
             symbol=s.id,
             title=f"Cover the case where {_name(s.id)} returns {' or '.join(absent)}.",
             reason="Its return type allows it.",
             evidence=where,
         )
+    failure = "raises" if s.file.endswith(".py") else "rejects"
     if s.is_async or (s.return_type or "").startswith("Promise<"):
         yield SuggestedCase(
             symbol=s.id,
-            title=f"Cover the case where {_name(s.id)} rejects.",
+            title=f"Cover the case where {_name(s.id)} {failure}.",
             reason="It is asynchronous.",
             evidence=where,
         )

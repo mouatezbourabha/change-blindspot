@@ -7,13 +7,14 @@ that act must carry a header that another site cannot send without permission.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import threading
 import webbrowser
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Protocol, runtime_checkable
 
 import uvicorn
 from fastapi import Depends, FastAPI, Query, Request, Response
@@ -29,6 +30,7 @@ from ..cache import cache
 from ..engine import analyze_changes, analyze_symbols, open_graph, simulate_change
 from ..errors import AnalysisNotFoundError, BlindspotError, SymbolNotFoundError
 from ..graph import DependencyGraph
+from ..i18n import current, localize, set_language, translate, translate_lines
 from ..models import (
     AnalysisSummary,
     ExplanationContext,
@@ -40,7 +42,7 @@ from ..models import (
 )
 from ..parser import check_extractor
 from ..scanner import resolve_repository
-from ..storage import Store, data_directory
+from ..storage import Store, crash_file, data_directory
 from . import views
 from .contracts import (
     AnalysisResponse,
@@ -56,6 +58,7 @@ from .contracts import (
 from .settings import Settings, SettingsFile
 
 HEADER = "x-blindspot"
+LANGUAGE_HEADER = "x-blindspot-language"
 PAGE_DATA = re.compile(r"(__next\.[^/]+)\.__PAGE__")
 MAX_RECENT = 8
 DASHBOARD = Path(__file__).resolve().parents[3] / "dashboard" / "out"
@@ -67,6 +70,18 @@ POLICY = (
 AnalysisId = Annotated[str, InPath(pattern=r"^[0-9a-f]{12}$")]
 
 
+@runtime_checkable
+class _Streamed(Protocol):
+    """What ``call_next`` returns."""
+
+    @property
+    def body_iterator(self) -> AsyncIterator[str | bytes | memoryview]: ...
+
+
+def _bytes(chunk: str | bytes | memoryview) -> bytes:
+    return chunk.encode() if isinstance(chunk, str) else bytes(chunk)
+
+
 class Dashboard(StaticFiles):
     """Next.js asks for ``__next.page.__PAGE__.txt``, and writes ``__next.page/__PAGE__.txt``."""
 
@@ -76,6 +91,10 @@ class Dashboard(StaticFiles):
 
 class NoRepositoryError(BlindspotError):
     """The user has not chosen a repository yet."""
+
+
+def _speak(request: Request) -> None:
+    set_language("fr" if request.headers.get(LANGUAGE_HEADER) == "fr" else "en")
 
 
 def _current(request: Request) -> Settings:
@@ -115,6 +134,21 @@ def create_app(
     app.state.settings = files
 
     @app.middleware("http")
+    async def localized(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        """Translate the sentences of an answer when the page asks for French."""
+        _speak(request)
+        response = await call_next(request)
+        is_json = response.headers.get("content-type", "").startswith("application/json")
+        if current() == "en" or not is_json or not isinstance(response, _Streamed):
+            return response
+        body = b"".join([_bytes(chunk) async for chunk in response.body_iterator])
+        content = json.dumps(localize(json.loads(body)), ensure_ascii=False).encode()
+        headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+        return Response(content, response.status_code, headers)
+
+    @app.middleware("http")
     async def guard(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
@@ -129,6 +163,13 @@ def create_app(
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
         return response
+
+    @app.exception_handler(Exception)
+    async def report_crash(request: Request, error: Exception) -> JSONResponse:
+        _speak(request)  # This runs outside the middleware above.
+        path = crash_file(error)
+        detail = f"Something went wrong in the local server. The details are in {path}"
+        return JSONResponse({"detail": translate(detail)}, status_code=500)
 
     @app.exception_handler(BlindspotError)
     async def explain_failure(_: Request, error: Exception) -> JSONResponse:
@@ -290,7 +331,7 @@ def run(path: str | None, port: int, *, open_browser: bool) -> None:
         recent = tuple(dict.fromkeys([root, *settings.recent]))[:MAX_RECENT]
         files.save(settings.model_copy(update={"repository": root, "recent": recent}))
     address = f"http://127.0.0.1:{port}/"
-    print(f"Dashboard: {address}  (Ctrl+C to stop)")
+    print(translate_lines(f"Dashboard: {address}  (Ctrl+C to stop)"))
     if open_browser:
         threading.Timer(1, webbrowser.open, [address]).start()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")

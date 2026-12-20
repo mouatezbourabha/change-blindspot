@@ -206,3 +206,33 @@ def test_an_unbuilt_dashboard_is_explained(capsys, monkeypatch, tmp_path):
     monkeypatch.setattr("change_blindspot.api.server.DASHBOARD", tmp_path)
     assert cli.main(["dashboard", "--no-browser"]) == 1
     assert "npm run build" in capsys.readouterr().err
+
+
+def test_answers_in_french(opened):
+    french = {"x-blindspot-language": "fr"}
+    refused = opened.post("/api/repository", json={"path": "C:/rien"}, headers=french)
+    assert refused.json()["detail"].startswith("Dépôt introuvable")
+    report = opened.post("/api/impact", json={"symbols": ["computeTax"]}, headers=french).json()
+    assert report["affected"][1]["explanation"] == (
+        "calculateTotal appelle computeTax (src/pricing/total.ts:11)"
+    )
+    assert report["targets"] == ["src/pricing/tax.ts#computeTax"]
+    # The history stays in one language, and each reader gets their own.
+    stored = opened.get(f"/api/analyses/{report['analysis_id']}").json()["impact"]
+    assert "calls computeTax" in stored["affected"][1]["explanation"]
+
+
+def test_a_crash_of_the_server_is_explained(data, sample, monkeypatch):
+    def crash(*_: object, **__: object) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setenv("BLINDSPOT_DATA", str(data))
+    monkeypatch.setattr("change_blindspot.api.server.analyze_symbols", crash)
+    headers = {HEADER: "1", "x-blindspot-language": "fr"}
+    app = create_app(data, dashboard=None)
+    with TestClient(app, headers=headers, raise_server_exceptions=False) as client:
+        client.post("/api/repository", json={"path": sample.root})
+        response = client.post("/api/impact", json={"symbols": ["computeTax"]})
+    assert response.status_code == 500
+    assert response.json()["detail"].startswith("Le serveur local a rencontré un problème")
+    assert "boom" in (data / "crash.log").read_text("utf-8")

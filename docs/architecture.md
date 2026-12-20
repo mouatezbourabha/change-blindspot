@@ -9,6 +9,7 @@ scanner/     Python    selects files, hashes them, reports what it leaves out
    v
 parser/      Python    starts the extractor and validates its output
   extractor/ Node.js   TypeScript compiler: symbols, imports, references
+  python/    Python    `ast` for structure and names, Pyright for types
    |
    v
 engine.py    scan_repository() -> ScanResult
@@ -49,6 +50,17 @@ direct dependent, and the traversal stops there. Limits on depth and size are al
 truncated answer says so.
 
 ## Decisions
+
+**Python has its own extractor, and everything after it is shared.** The standard `ast` module gives the
+structure, and plain names are resolved here with the scoping rules of Python. Pyright is only asked about
+attributes, such as `order.save`, and only when the repository declares that name. On algo-quest this took
+the analysis from 110 to 15 seconds. The graph, Git comparison, impact, risk, history, MCP server and dashboard
+did not have to change.
+
+**Messages are translated when they are shown.** Reports and the history stay in English, which coding agents
+read. `i18n` recognises the pattern of each sentence and writes it in French. A test reads the source code and
+fails when a message has no translation, so a new one cannot be forgotten. Pyright and TypeScript provide the
+translations of their own errors.
 
 **A commit is scanned in memory.** Its files are read from the object database and passed to the
 extractor as an overlay over the repository. Nothing is checked out or written, and packages come from

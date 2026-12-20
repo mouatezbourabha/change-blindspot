@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import traceback
 import zlib
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
@@ -41,6 +42,16 @@ def data_directory() -> Path:
     """``~/.change-blindspot``, or the directory named by ``BLINDSPOT_DATA``."""
     chosen = os.environ.get(DATA_VARIABLE)
     return Path(chosen).expanduser() if chosen else Path.home() / ".change-blindspot"
+
+
+def crash_file(error: Exception) -> Path:
+    """Write the trace of an unexpected error, and return where. Only the last one is kept."""
+    path = data_directory() / "crash.log"
+    trace = "".join(traceback.format_exception(error))
+    with suppress(OSError):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{_now()}\n{trace}", "utf-8")
+    return path
 
 
 class Store:

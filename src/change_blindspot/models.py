@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 class Model(BaseModel):
@@ -181,6 +181,8 @@ class Detection(StrEnum):
     TYPE_CHECKER = "type_checker"
     DISPATCH = "dispatch"
     """A call to a base member may run any member that overrides it."""
+    FIXTURE = "fixture"
+    """pytest passes a fixture to the parameter of the same name."""
 
 
 class Dependency(Model):
@@ -553,7 +555,8 @@ class CompileError(Model):
     file: str
     line: int
     """In the current file."""
-    code: int
+    code: str
+    """Such as ``TS2554`` for TypeScript, or ``reportCallIssue`` for Python."""
     message: str
     symbol: str | None
     """The innermost symbol around the error."""

@@ -29,6 +29,16 @@
 - Both versions are read with the packages installed now.
 - Reordering statements counts as a change of code, and so does a trailing comma.
 
+## Python
+
+- Without annotations, the type of a parameter is unknown, and so are the methods called on it. In Flask, 1016
+  calls are unresolved, many of them on a test client received as an untyped fixture.
+- Inferred return types are not shown.
+- Code loaded or patched at run time (`importlib`, `getattr`, `setattr`, `monkeypatch`) is invisible.
+- The types of installed packages are used only when the repository has a `.venv` or `venv` directory.
+- Notebooks and `.pyi` files are not analysed.
+- Renaming a property does not rename its setter.
+
 ## Simulation and risk
 
 - A type check says nothing about behaviour: a change that compiles can still break a program.
@@ -54,7 +64,7 @@
 ## Dashboard
 
 - It analyses one repository at a time, for one person.
-- The interface is in English.
+- The interface is in English or French. Names of symbols, options and files are not translated.
 - A long analysis cannot be cancelled, and shows elapsed time rather than progress.
 - Reading and writing a property with both a getter and a setter count as uses of both.
 - Tested in Edge, on Windows, at desktop and phone widths.

@@ -10,7 +10,7 @@ import re
 
 from ..models import Explanation, ExplanationContext, RejectedStatement, Statement
 
-PATH = re.compile(r"[\w@$./\\-]*[\w$]\.[cm]?[jt]sx?\b(?::\d+)?")
+PATH = re.compile(r"[\w@$./\\-]*[\w$]\.(?:[cm]?[jt]sx?|py)\b(?::\d+)?")
 QUOTED = re.compile(r"`([^`]+)`")
 PLACEHOLDER = re.compile(r"\b(?:symbol|file)_\d+\b")
 CITED = re.compile(r"\bE\d+\b")
@@ -62,7 +62,9 @@ def verify(
 def _places(vocabulary: str) -> set[str]:
     """Paths of the evidence with and without lines, and file names on their own."""
     places: set[str] = set()
-    for match in re.finditer(r"([\w@$./-]*[\w$]\.[cm]?[jt]sx?)\b(?::(\d+(?:,\d+)*))?", vocabulary):
+    for match in re.finditer(
+        r"([\w@$./-]*[\w$]\.(?:[cm]?[jt]sx?|py))\b(?::(\d+(?:,\d+)*))?", vocabulary
+    ):
         path, lines = match[1], match[2]
         for form in (path, path.rpartition("/")[2]):
             places.add(form)

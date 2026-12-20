@@ -130,6 +130,26 @@ These come from fixed rules, not from Claude.
 Removed statements are counted and explained in the output. These checks catch invented references. They
 do not tell whether the reasoning is right.
 
+## Python
+
+- A test is a function or method that pytest collects: `test...` in a test file, in a `Test...` class or not.
+  A test that takes a fixture depends on it.
+- Names that start with an underscore are not exported, unless `__all__` says otherwise.
+- The name of a parameter is part of the signature, since callers may use it: renaming one is incompatible.
+- A module outside the repository is external, even when it is not installed.
+- For another version, such as a commit, the Python files are written to a private temporary directory, because
+  Pyright only reads directories. It is deleted afterwards.
+
+Simulations are verified like those of TypeScript: symbols drawn at random are really deleted or renamed in a
+copy, which the `pyright` command then checks.
+
+| Repository | Deletions and renames | Real errors | Missed | Predicted in vain |
+|---|---|---|---|---|
+| pallets/click | 16 | 178 | 0 | 0 |
+| pallets/flask | 12 | 50 | 0 | 0 |
+
+Both sides use Pyright: this verifies the edits, the choice of files and the positions.
+
 ## Import status
 
 | Status | Meaning |

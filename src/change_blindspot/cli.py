@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import io
 import logging
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import NoReturn, TextIO
 
 from pydantic import BaseModel, ValidationError
 
@@ -22,6 +24,14 @@ from .engine import (
     simulate_change,
 )
 from .errors import BlindspotError
+from .i18n import (
+    Language,
+    current,
+    detect,
+    set_language,
+    translate,
+    translate_lines,
+)
 from .models import (
     AIConfig,
     ChangeSet,
@@ -43,13 +53,50 @@ from .models import (
     TraversalLimits,
 )
 from .parser import check_extractor
-from .storage import Store, data_directory
+from .parser.python.pyright import pyright_version
+from .storage import Store, crash_file, data_directory
 
 MAX_LISTED = 10
 
 
+def say(text: str = "", file: TextIO | None = None) -> None:
+    """Print in the language of the user. Data in JSON is left alone."""
+    print(text if text.startswith("{") else translate_lines(text), file=file or sys.stdout)
+
+
+class _Parser(argparse.ArgumentParser):
+    """Shows its help and its errors in the language of the user."""
+
+    def format_help(self) -> str:
+        for action in self._actions:
+            if action.help:
+                action.help = translate(action.help)
+            for choice in getattr(action, "_choices_actions", ()):
+                choice.help = translate(choice.help or "")
+        for group in self._action_groups:
+            group.title = translate(group.title or "")
+        self.description = translate(self.description or "")
+        return self._usage(super().format_help())
+
+    def format_usage(self) -> str:
+        return self._usage(super().format_usage())
+
+    @staticmethod
+    def _usage(text: str) -> str:
+        return text.replace("usage: ", "utilisation : ", 1) if current() == "fr" else text
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(2, translate(f"error: {message}") + "\n")
+
+
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="blindspot", description="Software impact analysis.")
+    parser = _Parser(prog="blindspot", description="Software impact analysis.")
+    parser.add_argument(
+        "--lang",
+        choices=["en", "fr"],
+        help="language of the messages (default: that of the system)",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("-v", "--verbose", action="store_true", help="log progress to stderr")
     parser.add_argument(
@@ -135,7 +182,7 @@ def _add_analysis_options(parser: argparse.ArgumentParser) -> None:
         "--show-context", action="store_true", help="print what --explain would send, and stop"
     )
     ai.add_argument("--anonymous", action="store_true", help="send placeholders, not names")
-    ai.add_argument("--language", default="English")
+    ai.add_argument("--language", default="French" if current() == "fr" else "English")
     ai.add_argument("--model", default=AIConfig().model)
 
 
@@ -201,7 +248,7 @@ def _run_scan(args: argparse.Namespace) -> ScanResult:
 def _scan(args: argparse.Namespace) -> None:
     result = _run_scan(args)
     if not _write_json(result, args.json):
-        print(_summary(result, args.symbols))
+        say(_summary(result, args.symbols))
 
 
 def _evidence(d: Dependency) -> str:
@@ -218,23 +265,23 @@ def _deps(args: argparse.Namespace) -> None:
     for direction in Direction if both else [Direction(args.direction)]:
         found = graph.traverse(target, direction, limits)
         title = "Used by" if direction is Direction.INCOMING else "Uses"
-        print(f"{title}: {target} ({len(found.reached)})")
+        say(f"{title}: {target} ({len(found.reached)})")
         for r in found.reached:
-            print(f"  [{r.depth}] {r.id}" + ("" if r.status == "confirmed" else "  potential"))
-            print(f"        {_evidence(r.path[-1])}")
+            say(f"  [{r.depth}] {r.id}" + ("" if r.status == "confirmed" else "  potential"))
+            say(f"        {_evidence(r.path[-1])}")
         if found.truncated:
-            print("  Stopped at the traversal limit: more results exist.")
-        print()
+            say("  Stopped at the traversal limit: more results exist.")
+        say()
     if possible := graph.possible_callers(target):
-        print(f"Unresolved calls to the same name ({len(possible)})")
+        say(f"Unresolved calls to the same name ({len(possible)})")
         for call in possible[:MAX_LISTED]:
-            print(f"  {call.file}:{call.line}  {call.reason}")
+            say(f"  {call.file}:{call.line}  {call.reason}")
 
 
 def _write_json(result: BaseModel, target: str | None) -> bool:
     """Write a result if asked to. Returns whether it went to stdout."""
     if target == "-":
-        print(result.model_dump_json(indent=2))
+        say(result.model_dump_json(indent=2))
     elif target:
         Path(target).write_text(result.model_dump_json(indent=2), "utf-8")
     return target == "-"
@@ -271,7 +318,7 @@ def _diff(args: argparse.Namespace) -> None:
         config=_config(args),
     ).changes
     if not _write_json(changes, args.json):
-        print("\n".join(_change_lines(changes)))
+        say("\n".join(_change_lines(changes)))
 
 
 def _impact(args: argparse.Namespace) -> None:
@@ -341,24 +388,24 @@ def _show(
     except ValidationError as error:
         raise BlindspotError("Invalid --model or --language.") from error
     if args.show_context:
-        print(build_context(report, config)[0].model_dump_json(indent=2))
+        say(build_context(report, config)[0].model_dump_json(indent=2))
         return
     if not _write_json(report, args.json):
-        print("\n".join(lines))
+        say("\n".join(lines))
     if not args.explain:
         return
     result = explain(report, config)
     # stdout may be carrying JSON.
     output = sys.stderr if args.json == "-" else sys.stdout
     if not result.explanation:
-        print(f"\nNo explanation: {result.message}", file=output)
+        say(f"\nNo explanation: {result.message}", file=output)
         return
-    print("\n".join(_explanation_lines(result.explanation)), file=output)
+    say("\n".join(_explanation_lines(result.explanation)), file=output)
     if result.rejected:
-        print(f"\nRemoved after verification ({len(result.rejected)})", file=output)
+        say(f"\nRemoved after verification ({len(result.rejected)})", file=output)
         for r in result.rejected:
-            print(f"  - {r.reason}", file=output)
-    print(
+            say(f"  - {r.reason}", file=output)
+    say(
         f"\nWritten by {result.model} from {len(result.context.evidence)} facts "
         f"({result.input_tokens} tokens in, {result.output_tokens} out). References were checked, "
         "the reasoning was not.",
@@ -424,7 +471,7 @@ def _error_lines(errors: Sequence[CompileError]) -> list[str]:
     out: list[str] = []
     for e in errors[:MAX_LISTED]:
         out.append(f"  {e.file}:{e.line}  {e.symbol or 'top-level code'}")
-        out.append(f"        TS{e.code} {e.message}")
+        out.append(f"        {e.code} {e.message}")
     if len(errors) > MAX_LISTED:
         files = len({e.file for e in errors})
         out.append(f"  ... {len(errors) - MAX_LISTED} more, in {files} files overall; see --json")
@@ -489,56 +536,93 @@ def _impact_lines(report: ImpactReport) -> list[str]:
 
 def _cycles(args: argparse.Namespace) -> None:
     found = cache.graph(_run_scan(args)).cycles(include_type_only=args.types)
-    print(f"Import cycles ({len(found)})")
+    say(f"Import cycles ({len(found)})")
     for cycle in found:
-        print(f"\n  {len(cycle.files)} files")
+        say(f"\n  {len(cycle.files)} files")
         for d in cycle.example:
-            print(f"    {d.source}:{d.lines[0]} -> {d.target}")
+            say(f"    {d.source}:{d.lines[0]} -> {d.target}")
 
 
 def _doctor() -> None:
     info = check_extractor()
-    print(f"Node.js     {info.node_version} ({info.node})")
-    print(f"TypeScript  {info.typescript_version}")
-    print("Ready.")
+    say(f"Node.js     {info.node_version} ({info.node})")
+    say(f"TypeScript  {info.typescript_version}")
+    say(f"Pyright     {pyright_version() or 'not installed: Python calls on objects stay unknown'}")
+    say("Ready.")
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):
             stream.reconfigure(encoding="utf-8")
-    args = _parser().parse_args(argv)
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    set_language(_chosen_language(arguments) or detect())
+    args = _parser().parse_args(arguments)
     log.configure(logging.INFO if args.verbose else logging.WARNING)
     try:
-        if args.command != "doctor" and not args.no_store:
-            cache.store = Store(data_directory())
-        match args.command:
-            case "scan":
-                _scan(args)
-            case "deps":
-                _deps(args)
-            case "diff":
-                _diff(args)
-            case "impact":
-                _impact(args)
-            case "simulate":
-                _simulate(args)
-            case "dashboard":
-                from .api.server import run as run_dashboard
-
-                run_dashboard(args.path, args.port, open_browser=not args.no_browser)
-            case "mcp":
-                from .mcp_server.server import run  # Slow to load, and needed here only.
-
-                run()
-            case "cycles":
-                _cycles(args)
-            case _:
-                _doctor()
+        _run(args)
+    except KeyboardInterrupt:
+        say("Interrupted.", file=sys.stderr)
+        return 130
+    except BrokenPipeError:
+        # The reader, such as `head`, has seen enough.
+        sys.stdout = open(os.devnull, "w")
+        return 0
     except (BlindspotError, OSError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        print(translate(f"error: {error}"), file=sys.stderr)
+        return 1
+    except Exception as error:  # A bug: say so plainly, and keep what is needed to fix it.
+        _report_crash(error)
         return 1
     return 0
+
+
+def _chosen_language(arguments: list[str]) -> Language | None:
+    """``--lang`` must be known before the parser is built, since it has texts of its own."""
+    for i, a in enumerate(arguments):
+        value = a.partition("=")[2] if a.startswith("--lang=") else None
+        if a == "--lang" and i + 1 < len(arguments):
+            value = arguments[i + 1]
+        if value in ("en", "fr"):
+            return "fr" if value == "fr" else "en"
+    return None
+
+
+def _report_crash(error: Exception) -> None:
+    path = crash_file(error)
+    print(translate(f"Unexpected error: {type(error).__name__}: {error}"), file=sys.stderr)
+    print(
+        translate(f"This is a bug in Change Blindspot. The details are in {path}"), file=sys.stderr
+    )
+
+
+def _run(args: argparse.Namespace) -> None:
+    if args.command not in ("doctor", "dashboard") and not args.no_store:
+        cache.store = Store(data_directory())
+    match args.command:
+        case "scan":
+            _scan(args)
+        case "deps":
+            _deps(args)
+        case "diff":
+            _diff(args)
+        case "impact":
+            _impact(args)
+        case "simulate":
+            _simulate(args)
+        case "cycles":
+            _cycles(args)
+        case "dashboard":
+            from .api.server import run as run_dashboard
+
+            run_dashboard(args.path, args.port, open_browser=not args.no_browser)
+        case "mcp":
+            from .mcp_server.server import run  # Slow to load, and needed here only.
+
+            set_language("en")  # Read by an agent, which answers in the language of the user.
+            run()
+        case _:
+            _doctor()
 
 
 if __name__ == "__main__":
